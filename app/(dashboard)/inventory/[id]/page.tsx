@@ -215,7 +215,7 @@ export default function ProductDetailPage({
             )}
           </div>
         </div>
-        <Card>
+        <Card className="shrink-0">
           <CardContent className="space-y-4">
             {ceramic.imageUrl ? (
               <button
