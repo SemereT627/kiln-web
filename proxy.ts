@@ -26,10 +26,12 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  // Refresh session — do NOT add logic between createServerClient and getUser
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Refresh session — do NOT add logic between createServerClient and getClaims.
+  // getClaims verifies the JWT locally against the project's cached signing
+  // keys (no Auth round-trip per navigation); with legacy HS256 keys it falls
+  // back to getUser(). API routes still call getUser() for revocation checks.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const user = claimsData?.claims ? { id: claimsData.claims.sub } : null;
 
   const { pathname } = request.nextUrl;
 
