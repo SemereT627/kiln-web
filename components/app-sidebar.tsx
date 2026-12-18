@@ -91,6 +91,7 @@ export function AppSidebar() {
                       >
                         <Link
                           href={item.href}
+                          prefetch
                           onClick={() => setOpenMobile(false)}
                           className="flex w-full items-center gap-2.5"
                         >

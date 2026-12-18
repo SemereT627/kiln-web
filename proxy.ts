@@ -40,7 +40,7 @@ export async function proxy(request: NextRequest) {
   // outside the /en locale scheme entirely (never prefixed, never gated).
   const isPublicRoute =
     pathname === "/" || pathname.startsWith("/login") || pathname.startsWith("/signup");
-  const hasLocale = pathname.startsWith("/en");
+  const hasLocale = pathname === "/en" || pathname.startsWith("/en/");
 
   // API routes enforce their own auth (requireAdmin / RLS) — never redirect them.
   if (isApi) {
@@ -57,15 +57,21 @@ export async function proxy(request: NextRequest) {
     return supabaseResponse;
   }
 
-  // Locale redirect: prefix all other non-API, non-public paths with /en
-  if (!hasLocale) {
+  // Locale redirect: prefix all other non-API, non-public paths with /en.
+  // Skipped for in-app navigations and prefetches: internal links have no /en,
+  // and the redirect cost a full round trip per click. Next strips the RSC
+  // header before the proxy, so tell them apart by Sec-Fetch-Dest (fetch =
+  // "empty"; page loads = "document"). Pages read the path with or without
+  // the prefix; a reload still lands on the /en URL.
+  if (!hasLocale && request.headers.get("sec-fetch-dest") !== "empty") {
     const localeUrl = request.nextUrl.clone();
     localeUrl.pathname = `/en${pathname}`;
     return NextResponse.redirect(localeUrl);
   }
 
-  // Strip /en prefix for the auth check below
-  const strippedPath = pathname.slice(3) || "/";
+  // Unprefixed paths reach here for RSC fetches, so strip /en only if present:
+  // the MFA and admin checks below must see the real path either way.
+  const strippedPath = (hasLocale ? pathname.slice(3) : pathname) || "/";
 
   if (!user) {
     const loginUrl = request.nextUrl.clone();

@@ -60,6 +60,7 @@ export function TopNav() {
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch
                   aria-current={isActive(item.href) ? "page" : undefined}
                   className={cn(LINK, isActive(item.href) ? ACTIVE : IDLE)}
                 >
@@ -81,6 +82,7 @@ export function TopNav() {
                     <DropdownMenuItem key={item.href} asChild className="gap-2.5 rounded-lg py-2">
                       <Link
                         href={item.href}
+                        prefetch
                         aria-current={isActive(item.href) ? "page" : undefined}
                         className={cn(isActive(item.href) && "font-medium text-primary")}
                       >
