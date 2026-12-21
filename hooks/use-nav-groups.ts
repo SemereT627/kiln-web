@@ -12,7 +12,6 @@ import {
   catalogItems,
   salesItems,
   orderApprovalsItem,
-  paymentsItem,
   adminItems,
   findNavTrail,
 } from "@/components/nav-config";
@@ -88,7 +87,7 @@ export function useNavGroups() {
       key: "sales",
       label: tGroups("sales"),
       items: isAdmin
-        ? [...salesItems, { ...orderApprovalsItem, badge: pendingOrderCount }, paymentsItem]
+        ? [...salesItems, { ...orderApprovalsItem, badge: pendingOrderCount }]
         : salesItems,
     },
   ];
