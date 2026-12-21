@@ -25,8 +25,6 @@ RESEND_FROM_EMAIL=          # e.g. "Kiln <noreply@yourdomain>" (verified Resend 
 NEXT_PUBLIC_SITE_URL=       # optional; base URL for links in emails (defaults to the Vercel production domain)
 BLOB_READ_WRITE_TOKEN=      # private Vercel Blob store for backups (set by connecting the store in Vercel)
 CRON_SECRET=                # Vercel Cron sends it as a Bearer token to /api/cron/backup
-MSYNC_URL=                  # https://msync.semere.app (bank SMS payments service)
-MSYNC_API_KEY=              # Kiln project key from the mSync dashboard (server-side only)
 ```
 
 ## Architecture
@@ -102,10 +100,6 @@ Frontend uses **TanStack React Query** for all data fetching/mutation. No Redux 
 ### Backups
 
 `lib/backup.ts`: Vercel Cron (`vercel.json`, daily 00:00 UTC) hits `/api/cron/backup`, which writes every public table as one gzipped JSON to a private Vercel Blob store (`backups/`, kept 30 days) and copies new product images once (`images/`). Admin page `/admin/backups`: back up now, download, and "Restore deleted" — inserts rows missing by id, never overwrites existing rows (undoes deletions, not edits). Auth accounts (`auth.users`) aren't backed up. Add new tables to `BACKUP_TABLES` in parent-before-child order.
-
-### mSync (bank SMS)
-
-Bank SMS from the shop phones is handled by the separate mSync service (https://msync.semere.app, repo `msync-web`). Kiln only reads its own project's payments and phones through `lib/msync/client.ts` (`MSYNC_URL` + `MSYNC_API_KEY`, server-side); `/admin/payments` polls it every 30 s. Phones are added and removed on the mSync dashboard, not here.
 
 ### Ethiopian Calendar
 
