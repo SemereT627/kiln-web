@@ -102,7 +102,7 @@ export function TopNav() {
                       <DropdownMenuItem asChild className="gap-2.5 rounded-lg py-2">
                         <a href="https://vatflow.semere.app" target="_blank" rel="noopener noreferrer">
                           <span className="relative size-4 shrink-0">
-                            <Image src="/vatflow-mark.png" alt="" fill sizes="16px" className="object-contain" />
+                            <Image src="/vatflow-fold.png" alt="" fill sizes="16px" className="object-contain" />
                           </span>
                           VatFlow
                           <ArrowUpRight className="ml-auto size-3.5 text-muted-foreground" />

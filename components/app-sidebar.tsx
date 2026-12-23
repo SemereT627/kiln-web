@@ -134,7 +134,7 @@ export function AppSidebar() {
                     >
                       {/* VatFlow's own mark, copied from vatflow-web/public/brand */}
                       <span className="relative size-4 shrink-0">
-                        <Image src="/vatflow-mark.png" alt="" fill sizes="16px" className="object-contain" />
+                        <Image src="/vatflow-fold.png" alt="" fill sizes="16px" className="object-contain" />
                       </span>
                       <span className="min-w-0 truncate leading-tight">VatFlow</span>
                       <ArrowUpRight className="ml-auto size-3.5 shrink-0 text-muted-foreground/70" />
