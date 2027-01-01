@@ -184,6 +184,8 @@
       "colReceived": "የገባ",
       "colSoldPct": "የተሸጠ %",
       "subtotal": "ንዑስ ድምር"
-    }
+    },
+    "free": "{amount} ነፃ",
+    "recount": "እንደገና ይቆጠር"
   }
 }

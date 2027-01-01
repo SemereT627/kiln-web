@@ -42,19 +42,19 @@ export async function POST(
     const { items, notes } = parsed.data;
 
     const supabase = await createServiceClient();
-    const isAdmin = seller.role === "admin";
+    const seesAll = seller.role === "admin" || seller.role === "manager";
 
-    let orderQuery = supabase.from("orders").select("id, status, seller_id").eq("id", id);
-    if (!isAdmin) {
+    let orderQuery = supabase.from("orders").select("id, goods_left_at, seller_id").eq("id", id);
+    if (!seesAll) {
       orderQuery = orderQuery.eq("seller_id", seller.id);
     }
     const { data: order, error: orderError } = await orderQuery.single();
     if (orderError || !order) {
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
     }
-    if (order.status !== "approved") {
+    if (!order.goods_left_at) {
       return NextResponse.json(
-        { error: "Only approved orders can have returns requested" },
+        { error: "The goods of this order have not left yet" },
         { status: 400 },
       );
     }

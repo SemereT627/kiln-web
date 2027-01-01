@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
-import { requireAdmin } from "@/lib/auth";
+import { requireReviewer } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { parseBody } from "@/lib/validate";
 import { z } from "zod";
@@ -16,6 +16,11 @@ const approveOrderSchema = z.object({
     )
     .optional()
     .default([]),
+  // false: checked, but the goods are still in the shop.
+  goodsLeft: z.boolean().optional().default(true),
+  // An admin confirmed checking an order they wrote themselves.
+  ownOrder: z.boolean().optional().default(false),
+  reason: z.string().trim().optional(),
 });
 
 export async function POST(
@@ -23,7 +28,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const admin = await requireAdmin(request);
+    const admin = await requireReviewer(request);
     if (!admin) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
@@ -32,7 +37,7 @@ export async function POST(
 
     const parsed = await parseBody(request, approveOrderSchema);
     if ("response" in parsed) return parsed.response;
-    const { overrides } = parsed.data;
+    const { overrides, goodsLeft, ownOrder, reason } = parsed.data;
 
     const supabase = await createServiceClient();
 
@@ -42,16 +47,28 @@ export async function POST(
       .eq("id", id)
       .single();
 
+    if (before?.goods_left_at && overrides.length > 0 && !reason) {
+      return NextResponse.json({ error: "Write a short reason for the correction" }, { status: 400 });
+    }
+
     const { data: sales, error } = await supabase.rpc("approve_order", {
       p_order_id: id,
       p_admin_id: admin.id,
       p_overrides: overrides.length > 0 ? overrides : null,
+      p_goods_left: goodsLeft,
+      p_allow_own: ownOrder,
     });
 
     if (error) {
-      if (error.message?.includes("exceeds current stock")) {
+      if (error.code === "KL007") {
         return NextResponse.json(
-          { error: "Not enough stock to approve this order at the requested quantity." },
+          { error: "Someone else has to check your own order.", code: "own_order" },
+          { status: 403 },
+        );
+      }
+      if (error.code === "KL006") {
+        return NextResponse.json(
+          { error: "Some of these goods already came back, so the quantity can't be lower than that" },
           { status: 400 },
         );
       }
@@ -63,7 +80,7 @@ export async function POST(
       }
       console.error("approve_order RPC failed:", error);
       return NextResponse.json(
-        { error: "Couldn't approve this order. Please try again." },
+        { error: "Couldn't check this order. Please try again." },
         { status: 400 },
       );
     }
@@ -85,6 +102,9 @@ export async function POST(
           }
         : null,
       after: {
+        ...(ownOrder && before?.seller_id === admin.id ? { ownOrder: true } : {}),
+        ...(reason ? { reason } : {}),
+        goodsLeft: goodsLeft || !!before?.goods_left_at,
         saleIds: (sales || []).map((s: any) => s.sale_id),
         items: before
           ? before.order_items.map((i: any) => {

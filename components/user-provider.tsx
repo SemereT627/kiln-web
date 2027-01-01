@@ -32,7 +32,7 @@ function readLocaleCookie(): string | undefined {
 export type UserProfile = {
   id: string;
   full_name: string | null;
-  role: "admin" | "viewer";
+  role: "admin" | "manager" | "seller" | "viewer";
   locale: string;
   email: string | null;
 };

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
-import { requireAdmin } from "@/lib/auth";
+import { requireReviewer } from "@/lib/auth";
 
 /**
  * GET /api/return-requests — admin-only count/list across all orders, used
@@ -11,7 +11,7 @@ import { requireAdmin } from "@/lib/auth";
  */
 export async function GET(request: Request) {
   try {
-    const admin = await requireAdmin(request);
+    const admin = await requireReviewer(request);
     if (!admin) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }

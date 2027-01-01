@@ -30,6 +30,7 @@ export const BACKUP_TABLES = [
   "return_request_items",
   "access_requests",
   "audit_logs",
+  "settings",
 ] as const;
 
 const IMAGE_BUCKET = "ceramic-images";

@@ -10,6 +10,7 @@ const updateCeramicSchema = z.object({
   name: z.string().trim().min(1).optional(),
   typeId: z.string().min(1).optional(),
   imageUrl: z.string().nullable().optional(),
+  piecesPerBox: z.number().int().positive().nullish(),
   initialStock: z.union([z.number(), z.string()]).optional(),
   // Products are archived, never deleted: their sales stay in every report.
   archived: z.boolean().optional(),
@@ -54,6 +55,9 @@ export async function GET(
       initialStock: data.initial_stock,
       soldStock: data.sold_stock,
       currentStock: data.current_stock,
+      availableStock: data.available_stock,
+      recountSince: data.recount_since,
+      piecesPerBox: data.pieces_per_box,
       imageUrl: data.image_url,
       archivedAt: data.archived_at,
       createdAt: data.created_at,
@@ -94,6 +98,7 @@ export async function PUT(
     if (body.name !== undefined) updates.name = body.name;
     if (body.typeId !== undefined) updates.type_id = body.typeId;
     if (body.imageUrl !== undefined) updates.image_url = body.imageUrl;
+    if (body.piecesPerBox !== undefined) updates.pieces_per_box = body.piecesPerBox;
     if (body.archived !== undefined) {
       updates.archived_at = body.archived ? new Date().toISOString() : null;
     }
@@ -149,6 +154,9 @@ export async function PUT(
       initialStock: result.initial_stock,
       soldStock: result.sold_stock,
       currentStock: result.current_stock,
+      availableStock: result.available_stock,
+      recountSince: result.recount_since,
+      piecesPerBox: result.pieces_per_box,
       imageUrl: result.image_url,
       archivedAt: result.archived_at,
       createdAt: result.created_at,

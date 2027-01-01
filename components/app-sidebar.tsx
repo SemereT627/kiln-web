@@ -119,7 +119,7 @@ export function AppSidebar() {
   const user = useUser();
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebar();
-  const { isAdmin, isLoading } = useNavGroups();
+  const { isReviewer, isLoading } = useNavGroups();
 
   // Session gone (expired or signed out elsewhere): go to sign-in rather than
   // leaving an empty dashboard that says "User".
@@ -127,7 +127,7 @@ export function AppSidebar() {
     if (!isLoading && !user) router.replace("/login");
   }, [isLoading, user, router]);
 
-  useOrdersRealtime(isAdmin);
+  useOrdersRealtime(isReviewer);
 
   if (isMobile) {
     return (

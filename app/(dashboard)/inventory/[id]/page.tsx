@@ -189,6 +189,9 @@ export default function ProductDetailPage({
                 </h1>
                 <StockBadge stock={ceramic.currentStock} />
                 {ceramic.archivedAt && <Badge variant="outline">Archived</Badge>}
+                {ceramic.recountSince && (
+                  <Badge className="bg-warning/15 text-warning-foreground dark:text-warning">Count again</Badge>
+                )}
               </div>
               <p className="text-sm text-muted-foreground">
                 {[ceramic.brand, ceramic.size, ceramic.finish]
@@ -264,7 +267,11 @@ export default function ProductDetailPage({
           <StatCard
             title="Current stock"
             value={`${formatNumber(ceramic.currentStock)} ${unit}`}
-            subtext={`of ${formatNumber(ceramic.initialStock)} ${unit} received`}
+            subtext={
+              ceramic.availableStock < ceramic.currentStock
+                ? `${formatNumber(ceramic.availableStock)} ${unit} free, the rest is held for waiting orders`
+                : `of ${formatNumber(ceramic.initialStock)} ${unit} received`
+            }
             icon={Box}
             variant="neutral"
           />

@@ -11,6 +11,7 @@ const createCeramicSchema = z.object({
   typeId: z.string().min(1, "typeId is required"),
   imageUrl: z.string().nullable().optional(),
   initialStock: z.number().min(0).optional(),
+  piecesPerBox: z.number().int().positive().nullish(),
 });
 
 const SORTABLE_COLUMNS = [
@@ -166,6 +167,9 @@ export async function GET(request: Request) {
       initialStock: item.initial_stock,
       soldStock: item.sold_stock,
       currentStock: item.current_stock,
+      availableStock: item.available_stock,
+      recountSince: item.recount_since,
+      piecesPerBox: item.pieces_per_box,
       imageUrl: item.image_url,
       archivedAt: item.archived_at,
       createdAt: item.created_at,
@@ -213,7 +217,8 @@ export async function POST(request: Request) {
         product_code: body.productId,
         name: body.name,
         type_id: body.typeId,
-        image_url: body.imageUrl
+        image_url: body.imageUrl,
+        pieces_per_box: body.piecesPerBox ?? null
       }])
       .select()
       .single();

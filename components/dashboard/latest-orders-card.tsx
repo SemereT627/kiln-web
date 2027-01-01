@@ -31,7 +31,7 @@ function CheckMark({ status, label }: { status: LatestOrder["status"]; label: st
 }
 
 /** Last five orders (a seller's own) with a check mark; `footer` sits below. */
-export function LatestOrdersCard({ isAdmin, footer }: { isAdmin: boolean; footer?: React.ReactNode }) {
+export function LatestOrdersCard({ canReview, footer }: { canReview: boolean; footer?: React.ReactNode }) {
   const t = useTranslations("Dashboard.latest");
   // Starts with "orders", so approving an order anywhere refreshes it.
   const { data, isLoading } = useQuery({
@@ -45,7 +45,7 @@ export function LatestOrdersCard({ isAdmin, footer }: { isAdmin: boolean; footer
   const orders = data?.data ?? [];
 
   return (
-    <DashCard title={t("title")} action={isAdmin ? <CardLink href="/orders">{t("all")}</CardLink> : undefined}>
+    <DashCard title={t("title")} action={canReview ? <CardLink href="/orders">{t("all")}</CardLink> : undefined}>
       <Table>
         <TableHeader>
           <TableRow>

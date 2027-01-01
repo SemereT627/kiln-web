@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
-import { requireAdmin } from "@/lib/auth";
+import { requireReviewer } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { parseBody } from "@/lib/validate";
 import { z } from "zod";
@@ -22,7 +22,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string; requestId: string }> },
 ) {
   try {
-    const admin = await requireAdmin(request);
+    const admin = await requireReviewer(request);
     if (!admin) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }

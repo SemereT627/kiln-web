@@ -51,6 +51,8 @@ const ceramicSchema = z.object({
   brandId: z.string().min(1, "Please select a brand"),
   typeId: z.string().min(1, "Please select a ceramic type"),
   initialStock: z.number().min(0, "Stock cannot be negative"),
+  // Empty field: not known yet.
+  piecesPerBox: z.string().regex(/^([1-9]\d*)?$/, "Enter a whole number, or leave it empty"),
 });
 
 type CeramicFormValues = z.infer<typeof ceramicSchema>;
@@ -93,6 +95,7 @@ export function CeramicForm({
       brandId: "",
       typeId: "",
       initialStock: 0,
+      piecesPerBox: "",
     },
   });
 
@@ -115,6 +118,7 @@ export function CeramicForm({
         brandId: initialData?.brandId ?? "",
         typeId: initialData?.typeId ?? "",
         initialStock: initialData?.initialStock ?? 0,
+        piecesPerBox: String(initialData?.piecesPerBox ?? ""),
       });
       setImagePreview(initialData?.imageUrl ?? null);
       setImageUrl(initialData?.imageUrl ?? null);
@@ -185,6 +189,7 @@ export function CeramicForm({
       brandId: values.brandId,
       typeId: values.typeId,
       initialStock: values.initialStock,
+      piecesPerBox: values.piecesPerBox ? Number(values.piecesPerBox) : null,
       imageUrl,
     };
 
@@ -405,6 +410,22 @@ export function CeramicForm({
               />
               {errors.initialStock && (
                 <p className="text-xs text-destructive">{errors.initialStock.message}</p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="piecesPerBox" className="text-sm">
+                Pieces per box{" "}
+                <span className="text-muted-foreground font-normal">(optional, for selling by box)</span>
+              </Label>
+              <Input
+                id="piecesPerBox"
+                inputMode="numeric"
+                aria-invalid={!!errors.piecesPerBox}
+                {...register("piecesPerBox")}
+              />
+              {errors.piecesPerBox && (
+                <p className="text-xs text-destructive">{errors.piecesPerBox.message}</p>
               )}
             </div>
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useDeferredValue, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -57,18 +57,24 @@ import {
   Landmark,
   HandCoins,
   ShieldAlert,
+  Search,
+  Truck,
   Undo2,
   Wallet,
 } from "lucide-react";
 import { cn, formatETB, formatNumber } from "@/lib/utils";
 import { useOrdersRealtime } from "@/hooks/use-orders-realtime";
 import { useOrderMutations } from "@/hooks/use-order-mutations";
+import { useLowPricePercent } from "@/hooks/use-settings";
+import { belowCatalog } from "@/lib/tiles";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { LowPriceSetting } from "@/components/low-price-setting";
 import { useUser } from "@/components/user-provider";
 import { PageHeader } from "@/components/page-header";
 import { FilterBar, PageLayout } from "@/components/page-layout";
 
 type OrderStatus = "pending" | "approved" | "rejected";
-type FilterMode = OrderStatus | "unpaid_credit";
+type FilterMode = "to_check" | "waiting" | "checked" | "rejected" | "unpaid_credit";
 type ReturnsFilter = "all" | "has_returns" | "return_requested";
 
 interface OrderItem {
@@ -78,6 +84,8 @@ interface OrderItem {
   productCode: string;
   quantity: number;
   priceAtSale: number;
+  /** Null for orders from before agreed prices. */
+  catalogPrice: number | null;
   measurementUnit: string;
   returnedQuantity: number;
 }
@@ -104,7 +112,11 @@ interface OrderReturnRequest {
 
 interface Order {
   id: string;
+  /** pending = not checked yet, approved = checked. */
   status: OrderStatus;
+  /** Null while the goods are still in the shop. */
+  goodsLeftAt: string | null;
+  sellerId: string;
   paymentMethod: "cash" | "bank_transfer" | "credit";
   bankAccount: string | null;
   paymentStatus: "paid" | "unpaid";
@@ -125,11 +137,20 @@ interface Order {
 }
 
 const STATUS_TABS: { label: string; value: FilterMode }[] = [
-  { label: "Pending", value: "pending" },
-  { label: "Approved", value: "approved" },
+  { label: "Left, not checked", value: "to_check" },
+  { label: "Waiting to leave", value: "waiting" },
+  { label: "Checked", value: "checked" },
   { label: "Rejected", value: "rejected" },
-  { label: "Unpaid Credit", value: "unpaid_credit" },
+  { label: "Unpaid credit", value: "unpaid_credit" },
 ];
+
+const TAB_QUERY: Record<FilterMode, string> = {
+  to_check: "goods=left&status=pending&sort=oldest",
+  waiting: "goods=waiting",
+  checked: "goods=left&status=approved",
+  rejected: "status=rejected",
+  unpaid_credit: "goods=left&paymentMethod=credit&paymentStatus=unpaid",
+};
 
 const RETURNS_FILTERS: { label: string; value: ReturnsFilter }[] = [
   { label: "All orders", value: "all" },
@@ -149,8 +170,32 @@ const PAYMENT_ICON: Record<Order["paymentMethod"], React.ElementType> = {
   credit: HandCoins,
 };
 
-function renderOrderBadges(order: Order) {
+/** The largest discount in the order, when it is beyond the shop's limit. */
+function lowestPrice(order: Order, limit: number) {
+  const found = order.items.map((i) => belowCatalog(i.priceAtSale, i.catalogPrice, limit) ?? 0);
+  return Math.max(0, ...found);
+}
+
+function renderOrderBadges(order: Order, lowPricePercent: number) {
   const badges: React.ReactNode[] = [];
+  const low = lowestPrice(order, lowPricePercent);
+  if (low > 0) {
+    badges.push(
+      <Badge
+        key="low-price"
+        className="text-[10px] bg-warning/15 text-warning-foreground dark:text-warning hover:bg-warning/15"
+      >
+        {low}% below catalog
+      </Badge>,
+    );
+  }
+  if (!order.goodsLeftAt && order.status === "approved") {
+    badges.push(
+      <Badge key="checked" className="text-[10px] bg-success/15 text-success hover:bg-success/15">
+        Checked
+      </Badge>,
+    );
+  }
   if (order.paymentMethod === "credit" && order.paymentStatus === "unpaid") {
     badges.push(
       <Badge
@@ -210,14 +255,12 @@ function ordersUrl(
   dateFrom?: Date,
   dateTo?: Date,
   returnsFilter: ReturnsFilter = "all",
+  search = "",
 ) {
-  const base =
-    filterMode === "unpaid_credit"
-      ? "/api/orders?status=approved&paymentMethod=credit&paymentStatus=unpaid"
-      : `/api/orders?status=${filterMode}`;
-  let url = `${base}&page=${page}&limit=${limit}`;
+  let url = `/api/orders?${TAB_QUERY[filterMode]}&page=${page}&limit=${limit}`;
   if (dateFrom) url += `&dateFrom=${toDateParam(dateFrom)}`;
   if (dateTo) url += `&dateTo=${toDateParam(dateTo)}`;
+  if (search) url += `&search=${encodeURIComponent(search)}`;
   if (returnsFilter !== "all") url += `&returns=${returnsFilter}`;
   return url;
 }
@@ -225,8 +268,12 @@ function ordersUrl(
 export default function OrdersPage() {
   const userProfile = useUser();
   const isAdmin = userProfile?.role === "admin";
-  useOrdersRealtime(isAdmin);
-  const [filterMode, setFilterMode] = useState<FilterMode>("pending");
+  const isReviewer = isAdmin || userProfile?.role === "manager";
+  useOrdersRealtime(isReviewer);
+  const lowPricePercent = useLowPricePercent();
+  const [filterMode, setFilterMode] = useState<FilterMode>("to_check");
+  const [searchInput, setSearchInput] = useState("");
+  const search = useDeferredValue(searchInput.trim());
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
   const [dateFrom, setDateFrom] = useState<Date | undefined>(undefined);
@@ -256,6 +303,10 @@ export default function OrdersPage() {
   const [returnQuantities, setReturnQuantities] = useState<
     Record<string, string>
   >({});
+  const [leftOn, setLeftOn] = useState("");
+  const [correcting, setCorrecting] = useState(false);
+  const [reason, setReason] = useState("");
+  const [confirmOwn, setConfirmOwn] = useState<{ goodsLeft: boolean } | null>(null);
   const [priceEdits, setPriceEdits] = useState<Record<string, string>>({});
   const [quantityEdits, setQuantityEdits] = useState<Record<string, string>>(
     {},
@@ -277,6 +328,7 @@ export default function OrdersPage() {
       dateFrom?.getTime(),
       dateTo?.getTime(),
       returnsFilter,
+      search,
     ],
     queryFn: async () => {
       const res = await fetch(
@@ -287,6 +339,7 @@ export default function OrdersPage() {
           dateFrom,
           dateTo,
           returnsFilter,
+          search,
         ),
       );
       if (!res.ok) throw new Error("Failed to fetch orders");
@@ -305,12 +358,13 @@ export default function OrdersPage() {
       dateFrom?.getTime(),
       dateTo?.getTime(),
       returnsFilter,
+      search,
     ],
     queryFn: async () => {
       const entries = await Promise.all(
         STATUS_TABS.map(async (tab) => {
           const res = await fetch(
-            ordersUrl(tab.value, 1, 1, dateFrom, dateTo, returnsFilter),
+            ordersUrl(tab.value, 1, 1, dateFrom, dateTo, returnsFilter, search),
           );
           if (!res.ok) throw new Error("Failed to fetch order counts");
           const json = await res.json();
@@ -319,7 +373,7 @@ export default function OrdersPage() {
       );
       return Object.fromEntries(entries) as Record<FilterMode, number>;
     },
-    enabled: isAdmin,
+    enabled: isReviewer,
   });
 
   // Outstanding credit total is independent of the active tab, so admins can
@@ -328,16 +382,18 @@ export default function OrdersPage() {
     queryKey: ["orders-outstanding-credit"],
     queryFn: async () => {
       const res = await fetch(
-        "/api/orders?status=approved&paymentMethod=credit&paymentStatus=unpaid&limit=-1",
+        `/api/orders?${TAB_QUERY.unpaid_credit}&limit=-1`,
       );
       if (!res.ok) throw new Error("Failed to fetch outstanding credit");
       return res.json();
     },
-    enabled: isAdmin,
+    enabled: isReviewer,
   });
 
   const {
     approveMutation,
+    goodsLeftMutation,
+    correctMutation,
     rejectMutation,
     paymentStatusMutation,
     returnMutation,
@@ -368,13 +424,21 @@ export default function OrdersPage() {
 
   const selectedOrder: Order | null = detailOrder ?? listOrder;
 
+  const resetEdits = () => {
+    setCorrecting(false);
+    setReason("");
+    setLeftOn("");
+  };
+
   const openOrder = (orderId: string) => {
+    resetEdits();
     setPriceEdits({});
     setQuantityEdits({});
     setSelectedOrderId(orderId);
   };
 
   const closeSheet = () => {
+    resetEdits();
     setSelectedOrderId(null);
     setReturnOpen(false);
     setReturnNotes("");
@@ -403,9 +467,7 @@ export default function OrdersPage() {
     0,
   );
 
-  const approveSelectedOrder = () => {
-    if (!selectedOrder) return;
-    const overrides = selectedOrder.items
+  const overrides = (selectedOrder?.items ?? [])
       .map((item) => {
         const priceEdit = priceEdits[item.id];
         const quantityEdit = quantityEdits[item.id];
@@ -434,10 +496,57 @@ export default function OrdersPage() {
       })
       .filter((o) => o.priceAtSale !== undefined || o.quantity !== undefined);
 
+  const isOpen = selectedOrder?.status === "pending";
+  const isOwn = !!selectedOrder && selectedOrder.sellerId === userProfile?.id;
+  const ownBlocked = isOwn && !isAdmin;
+  const editing = !!selectedOrder && !ownBlocked && (isOpen || correcting);
+  // Goods that left are already a sale, so changing them needs a reason.
+  const needsReason = overrides.length > 0 && (!!selectedOrder?.goodsLeftAt || !isOpen);
+  const invalidEdit = overrides.some((o) => [o.priceAtSale, o.quantity].some((v) => v !== undefined && !(v > 0)));
+  const blocked = invalidEdit || (needsReason && !reason.trim());
+
+  const checkSelectedOrder = (goodsLeft: boolean, ownOrder = false) => {
+    if (!selectedOrder || blocked) return;
+    if (isOwn && !ownOrder) {
+      setConfirmOwn({ goodsLeft });
+      return;
+    }
     approveMutation.mutate(
-      { orderId: selectedOrder.id, overrides },
+      {
+        orderId: selectedOrder.id,
+        overrides,
+        goodsLeft,
+        ownOrder,
+        ...(needsReason ? { reason: reason.trim() } : {}),
+      },
       { onSuccess: () => closeSheet() },
     );
+  };
+
+  const saveCorrection = () => {
+    if (!selectedOrder || blocked || overrides.length === 0) return;
+    correctMutation.mutate(
+      {
+        orderId: selectedOrder.id,
+        items: overrides.map(({ orderItemId, ...change }) => ({ id: orderItemId, ...change })),
+        reason: reason.trim(),
+      },
+      {
+        onSuccess: () => {
+          resetEdits();
+          setPriceEdits({});
+          setQuantityEdits({});
+        },
+      },
+    );
+  };
+
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Addis_Ababa" });
+  const recordGoodsLeft = () => {
+    if (!selectedOrder) return;
+    // Today means now. An earlier day has no time, so noon keeps it on that day.
+    const leftAt = leftOn && leftOn < today ? `${leftOn}T12:00:00+03:00` : null;
+    goodsLeftMutation.mutate({ orderId: selectedOrder.id, leftAt }, { onSuccess: () => setLeftOn("") });
   };
 
   const openReturnDialog = () => {
@@ -510,14 +619,14 @@ export default function OrdersPage() {
     );
   };
 
-  if (userProfile && !isAdmin) {
+  if (userProfile && !isReviewer) {
     return (
       <div className="flex h-full items-center justify-center">
         <EmptyState
           icon={ShieldAlert}
           variant="warning"
           title="Access Restricted"
-          description="Only administrators can review and approve orders."
+          description="Only admins and managers can check orders."
           action={
             <Button asChild variant="outline" size="sm">
               <a href="/dashboard">Return to Dashboard</a>
@@ -596,6 +705,21 @@ export default function OrdersPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 md:ml-auto">
+              <div className="relative min-w-52 flex-1">
+                <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  type="search"
+                  aria-label="Search orders"
+                  placeholder="Seller, note or product"
+                  className="h-9 pl-8"
+                  value={searchInput}
+                  onChange={(e) => {
+                    setSearchInput(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                />
+              </div>
+              {isAdmin && <LowPriceSetting value={lowPricePercent} />}
               <Select
                 value={returnsFilter}
                 onValueChange={(v) => changeReturnsFilter(v as ReturnsFilter)}
@@ -698,7 +822,7 @@ export default function OrdersPage() {
                   ) : (
                     orders.map((order) => {
                       const PaymentIcon = PAYMENT_ICON[order.paymentMethod];
-                      const badges = renderOrderBadges(order);
+                      const badges = renderOrderBadges(order, lowPricePercent);
                       return (
                         <TableRow
                           key={order.id}
@@ -730,7 +854,9 @@ export default function OrdersPage() {
                           </TableCell>
                           <TableCell>
                             <span className="text-sm text-muted-foreground">
-                              {new Date(order.createdAt).toLocaleString()}
+                              {order.goodsLeftAt
+                                ? `Left ${new Date(order.goodsLeftAt).toLocaleDateString()}`
+                                : new Date(order.createdAt).toLocaleString()}
                             </span>
                           </TableCell>
                           <TableCell className="text-right">
@@ -864,7 +990,7 @@ export default function OrdersPage() {
 
                 <div className="flex flex-col gap-2">
                   {selectedOrder.items.map((item) => {
-                    const isPending = selectedOrder.status === "pending";
+                    const isPending = editing;
                     const remaining = isPending
                       ? quantityForItem(item) - item.returnedQuantity
                       : item.quantity - item.returnedQuantity;
@@ -884,6 +1010,20 @@ export default function OrdersPage() {
                             <p className="text-[10px] text-warning-foreground dark:text-warning mt-0.5">
                               {item.returnedQuantity} {item.measurementUnit}{" "}
                               returned
+                            </p>
+                          )}
+                          {item.catalogPrice != null && item.catalogPrice !== priceForItem(item) && (
+                            <p
+                              className={cn(
+                                "text-xs mt-0.5",
+                                belowCatalog(priceForItem(item), item.catalogPrice, lowPricePercent)
+                                  ? "text-warning-foreground dark:text-warning"
+                                  : "text-muted-foreground",
+                              )}
+                            >
+                              Catalog {formatNumber(item.catalogPrice)} ETB
+                              {belowCatalog(priceForItem(item), item.catalogPrice, lowPricePercent) &&
+                                ` · ${belowCatalog(priceForItem(item), item.catalogPrice, lowPricePercent)}% below`}
                             </p>
                           )}
                         </div>
@@ -954,7 +1094,7 @@ export default function OrdersPage() {
                   </span>
                   <span className="font-bold text-lg tabular-nums">
                     {formatNumber(
-                      selectedOrder.status === "pending"
+                      editing
                         ? pendingTotal
                         : selectedOrder.outstandingTotal,
                     )}{" "}
@@ -1084,47 +1224,125 @@ export default function OrdersPage() {
                     </div>
                   )}
 
-                {selectedOrder.status === "approved" && (
-                  <div className="flex items-center gap-2 rounded-lg bg-success/10 p-3 text-sm text-success">
-                    <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    Approved — stock deducted and sale recorded.
+                {needsReason && (
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="correction-reason">Reason for the correction</Label>
+                    <Input
+                      id="correction-reason"
+                      placeholder="e.g. counted again, price was 800"
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                    />
                   </div>
                 )}
 
-                {selectedOrder.status === "pending" && (
-                  <div className="flex items-center gap-2 rounded-lg bg-warning/10 p-3 text-sm text-warning-foreground dark:text-warning">
-                    <Clock className="h-4 w-4 shrink-0" />
-                    Awaiting your review.
+                {selectedOrder.status !== "rejected" && (
+                  <div className="flex flex-col gap-2.5 rounded-lg bg-muted/40 p-3 text-sm">
+                    <p className="flex items-center gap-2">
+                      <Truck className="size-4 shrink-0 text-muted-foreground" />
+                      {selectedOrder.goodsLeftAt
+                        ? `Goods left ${new Date(selectedOrder.goodsLeftAt).toLocaleDateString()}`
+                        : "Goods are still in the shop, held for this order"}
+                    </p>
+                    <p className="flex items-center gap-2">
+                      {isOpen ? (
+                        <Clock className="size-4 shrink-0 text-warning-foreground dark:text-warning" />
+                      ) : (
+                        <CheckCircle2 className="size-4 shrink-0 text-success" />
+                      )}
+                      {isOpen ? "Not checked yet" : "Checked"}
+                    </p>
+                    {!selectedOrder.goodsLeftAt && (
+                      <div className="flex items-end gap-2 border-t pt-2.5">
+                        <div className="flex flex-1 flex-col gap-1">
+                          <Label htmlFor="left-on" className="text-xs">
+                            Day they left
+                          </Label>
+                          <Input
+                            id="left-on"
+                            type="date"
+                            max={today}
+                            value={leftOn || today}
+                            onChange={(e) => setLeftOn(e.target.value)}
+                          />
+                        </div>
+                        <Button
+                          variant="outline"
+                          disabled={goodsLeftMutation.isPending || overrides.length > 0}
+                          onClick={recordGoodsLeft}
+                        >
+                          Goods left
+                        </Button>
+                      </div>
+                    )}
                   </div>
+                )}
+
+                {ownBlocked && isOpen && (
+                  <p className="text-sm text-muted-foreground">
+                    You wrote this order, so someone else has to check it.
+                  </p>
                 )}
               </div>
 
-              {selectedOrder.status === "pending" && (
-                <SheetFooter className="flex-row gap-2">
-                  <Button
-                    variant="outline"
-                    className="flex-1 text-destructive hover:text-destructive"
-                    onClick={() => setRejectOpen(true)}
-                    disabled={
-                      approveMutation.isPending || rejectMutation.isPending
-                    }
-                  >
-                    Reject
-                  </Button>
+              {isOpen && !ownBlocked && (
+                <SheetFooter className="flex-row flex-wrap gap-2">
+                  {!selectedOrder.goodsLeftAt && (
+                    <>
+                      <Button
+                        variant="outline"
+                        className="flex-1 text-destructive hover:text-destructive"
+                        onClick={() => setRejectOpen(true)}
+                        disabled={approveMutation.isPending || rejectMutation.isPending}
+                      >
+                        Reject
+                      </Button>
+                      <Button
+                        variant="outline"
+                        className="flex-1"
+                        onClick={() => checkSelectedOrder(false)}
+                        disabled={blocked || approveMutation.isPending || rejectMutation.isPending}
+                      >
+                        Check only
+                      </Button>
+                    </>
+                  )}
                   <Button
                     className="flex-1"
-                    onClick={approveSelectedOrder}
-                    disabled={
-                      approveMutation.isPending || rejectMutation.isPending
-                    }
+                    onClick={() => checkSelectedOrder(true)}
+                    disabled={blocked || approveMutation.isPending || rejectMutation.isPending}
                   >
-                    {approveMutation.isPending ? "Approving..." : "Approve"}
+                    {approveMutation.isPending
+                      ? "Saving..."
+                      : selectedOrder.goodsLeftAt
+                        ? "Mark as checked"
+                        : "Check, goods left today"}
                   </Button>
                 </SheetFooter>
               )}
 
-              {selectedOrder.status === "approved" && (
-                <SheetFooter className="flex-row gap-2 flex-wrap">
+              {correcting && !isOpen && (
+                <SheetFooter className="flex-row gap-2">
+                  <Button variant="outline" className="flex-1" onClick={() => openOrder(selectedOrder.id)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    className="flex-1"
+                    disabled={blocked || overrides.length === 0 || correctMutation.isPending}
+                    onClick={saveCorrection}
+                  >
+                    {correctMutation.isPending ? "Saving..." : "Save correction"}
+                  </Button>
+                </SheetFooter>
+              )}
+
+              {(selectedOrder.goodsLeftAt || !isOpen) && selectedOrder.status !== "rejected" && !correcting && (
+                <SheetFooter className={cn("flex-row gap-2 flex-wrap", isOpen && !ownBlocked && "mt-0 pt-0")}>
+                  {!isOpen && !ownBlocked && (
+                    <Button variant="outline" className="flex-1" onClick={() => setCorrecting(true)}>
+                      Correct
+                    </Button>
+                  )}
                   {selectedOrder.paymentMethod === "credit" && (
                     <Button
                       variant="outline"
@@ -1145,22 +1363,36 @@ export default function OrdersPage() {
                         : "Mark as Paid"}
                     </Button>
                   )}
-                  <Button
-                    variant="outline"
-                    className="flex-1"
-                    disabled={selectedOrder.items.every(
-                      (i) => i.quantity - i.returnedQuantity <= 0,
-                    )}
-                    onClick={openReturnDialog}
-                  >
-                    Record Return
-                  </Button>
+                  {selectedOrder.goodsLeftAt && (
+                    <Button
+                      variant="outline"
+                      className="flex-1"
+                      disabled={selectedOrder.items.every(
+                        (i) => i.quantity - i.returnedQuantity <= 0,
+                      )}
+                      onClick={openReturnDialog}
+                    >
+                      Goods came back
+                    </Button>
+                  )}
                 </SheetFooter>
               )}
             </>
           )}
         </SheetContent>
       </Sheet>
+
+      <ConfirmDialog
+        open={!!confirmOwn}
+        onOpenChange={(open) => !open && setConfirmOwn(null)}
+        title="Check your own order?"
+        description="You wrote this order. Someone else should normally check it. The activity log will show that you checked it yourself."
+        confirmLabel="Check it anyway"
+        onConfirm={() => {
+          if (confirmOwn) checkSelectedOrder(confirmOwn.goodsLeft, true);
+          setConfirmOwn(null);
+        }}
+      />
 
       <Dialog
         open={rejectOpen}

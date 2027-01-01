@@ -284,7 +284,7 @@ export default function Dashboard() {
       <NumberStrip numbers={numbers} />
       <div className="grid gap-4 xl:grid-cols-2">
         <SalesChartCard days={salesDays} today={today} isAdmin={isAdmin} />
-        {canSeeOrders ? <LatestOrdersCard isAdmin={isAdmin} footer={runningLow} /> : topProducts}
+        {canSeeOrders ? <LatestOrdersCard canReview={isAdmin || user?.role === "manager"} footer={runningLow} /> : topProducts}
       </div>
       <div className="grid gap-4 xl:grid-cols-2">
         {canSeeOrders && topProducts}

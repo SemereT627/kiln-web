@@ -95,19 +95,6 @@ test("approval deducts stock once and applies corrections", async () => {
   await assert.rejects(a.query("SELECT update_order($1, $2, NULL)", [order_id, { notes: "late" }]), code("KL002"));
 });
 
-test("approving more than there is changes nothing", async () => {
-  const db = await session();
-  const [admin, seller] = [await addUser(db, "admin"), await addUser(db, "seller")];
-  const [plenty, few] = [await addProduct(db, 10), await addProduct(db, 1)];
-  const { order_id } = await createOrder(db, seller, [
-    { ceramicId: plenty, quantity: 5 },
-    { ceramicId: few, quantity: 2 },
-  ]);
-  await assert.rejects(approve(db, order_id, admin), /exceeds current stock/);
-  assert.equal((await order(db, order_id)).status, "pending");
-  assert.equal(await stockOf(db, plenty), 10);
-});
-
 test("approvals that share products do not block each other forever", async () => {
   const [a, b] = [await session(), await session()];
   const [admin, seller] = [await addUser(a, "admin"), await addUser(a, "seller")];
@@ -132,7 +119,7 @@ test("a return gives stock back, but never more than was sold", async () => {
       admin,
       JSON.stringify([{ orderItemId: item.id, quantity }]),
     ]);
-  await assert.rejects(giveBack(1), /Only approved orders/);
+  await assert.rejects(giveBack(1), /have not left/);
   await approve(db, order_id, admin);
   await giveBack(3);
   assert.equal(await stockOf(db, product), 9);
@@ -145,9 +132,9 @@ test("signed-in users cannot call the order functions directly", async () => {
   const { rows } = await db.query(`
     SELECT p.proname, r.rolname FROM pg_proc p, pg_roles r
     WHERE p.pronamespace = 'public'::regnamespace
-      AND p.proname IN ('create_order','update_order','approve_order','record_return','approve_return_request')
+      AND p.proname IN ('create_order','update_order','approve_order','mark_goods_left','correct_order','record_return','approve_return_request')
       AND r.rolname IN ('anon','authenticated') AND has_function_privilege(r.oid, p.oid, 'EXECUTE')`);
   assert.deepEqual(rows, []);
-  const { ok } = await one(db, "SELECT has_function_privilege('service_role', 'create_order(uuid,text,text,text,uuid,jsonb)', 'EXECUTE') AS ok");
+  const { ok } = await one(db, "SELECT has_function_privilege('service_role', 'create_order(uuid,text,text,text,uuid,jsonb,timestamptz)', 'EXECUTE') AS ok");
   assert.ok(ok);
 });

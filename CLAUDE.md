@@ -73,10 +73,15 @@ Key design decisions:
 - `get_my_role()` SQL function avoids RLS recursion when checking roles
 - `check_sale_stock` locks the ceramic row, so two sales of one product take turns and cannot oversell. Insert the sales of one order in `ceramic_id` order, or two orders can deadlock
 - Products are archived (`ceramics.archived_at`), never deleted. Lists hide archived products unless `status=archived` or `status=all`. Users are deactivated (`user_profiles.deactivated_at`), never deleted; `getRole()` and `get_my_role()` return null for them
-- Orders are written only through `create_order` / `update_order` / `approve_order` (all-or-nothing, service role only). They raise codes `KL001`–`KL004`, listed in the Phase 1 migration
+- Orders are written only through `create_order` / `update_order` / `approve_order` (all-or-nothing, service role only). They raise codes `KL001`–`KL007`, listed in the Phase 1 and `orders_match_reality` migrations
 - Supabase returns at most 1,000 rows per request: load lists with `fetchRows()` (`lib/fetch-rows.ts`) and end the ordering with `id`
-- Two sale-creation paths both write `sales`: a direct sale (`POST /api/sales`, web New Sale page, admin only) and an `orders` → admin-approval workflow (`orders` + `order_items`, approved via the `approve_order` RPC, which inserts `sales` rows — with optional admin qty/price overrides — only at approval time, not at order submission)
-- `returns`/`return_items` are partial, per-line-item returns against an already-approved order, admin-recorded on web only (no seller request/approval cycle); a `Return` stock entry restores stock without touching the original `sales` row
+- An order has two independent facts. **Goods:** `orders.goods_left_at` is null while they wait in the shop; `mark_goods_left` sets it and inserts the `sales` rows, dated then. **Check:** `orders.status` is `pending` (not checked), `approved` (checked) or `rejected` (cancelled, only while waiting). Checking is not needed for a sale to count
+- Goods that left are always recorded, even when stock is too low: the product then gets `ceramics.recount_since`, cleared by any `Adjustment` stock entry. Direct sales (`POST /api/sales`, New Sale page, admin only) are still refused when short
+- `available_stock` = `current_stock` minus waiting orders
+- `order_items.price_at_sale` is the agreed price, `catalog_price` the catalog price at that moment. More than `settings.low_price_percent` below is flagged, never blocked
+- Change items of an order through `correct_order`, which keeps its sale in step. After the goods left or the order was checked, the API asks for a reason (audit log `order.correct`)
+- Quantities are stored in m² only. `lib/tiles.ts` converts pieces and boxes (tile area from the size text, `ceramics.pieces_per_box`); kiln-mobile has a copy
+- `returns`/`return_items` are partial, per-line-item returns against an order whose goods left, recorded on web by an admin or manager, or requested by a seller (`return_requests`) and approved there; a `Return` stock entry restores stock without touching the original `sales` row
 
 ### Shared UI Components
 
@@ -96,7 +101,7 @@ Approved mockup: `docs/mockups/new-look.html`. Colours are tokens in `app/global
 
 - `components/page-layout.tsx`: page frame, title and filters on top, table below; `columns` for pages with a side column. `FilterBar` holds filters
 - `components/page-header.tsx`: title, description, `actions`
-- `components/nav-config.ts`: sidebar links; `adminOnly` hides one from sellers and viewers
+- `components/nav-config.ts`: sidebar links; `adminOnly` hides one from everyone but admins, `reviewerOnly` from sellers and viewers
 - `components/dashboard/chart-card.tsx`: `DashCard` for Overview cards
 - `components/marketing/public-frame.tsx`: the same frame for signed-out pages (front page, and sign-in pages through `auth-shell.tsx`)
 
@@ -124,9 +129,10 @@ Frontend uses **TanStack React Query** for all data fetching/mutation. No Redux 
 
 ### Auth & Roles
 
-- Three roles: `admin` (full access), `seller` (record sales/orders + view catalog/stock — mobile app + web), `viewer` (read-only)
+- Four roles: `admin` (full access), `manager` (checks orders, returns and payment status; no catalog, reports, users or direct sales), `seller` (record sales/orders + view catalog/stock — mobile app + web), `viewer` (read-only)
 - RLS grants admin ALL and SELECT to `authenticated` only (no anon reads; migration 0011) — `INSERT`/`UPDATE`/`DELETE` require `get_my_role() = 'admin'`. Seller writes (orders, return requests) don't go through RLS: they hit API routes gated by `requireSeller()` that use `createServiceClient()` (service role, bypasses RLS)
-- `requireAdmin()` / `requireSeller()` in `lib/auth.ts` resolve the user from either the session cookie (web) or an `Authorization: Bearer` token (mobile app, no cookies)
+- `requireReviewer()` (admin or manager, always `aal2`) guards order checks. Nobody checks their own order; an admin can override with `ownOrder: true`, which is logged
+- `requireAdmin()` / `requireReviewer()` / `requireSeller()` in `lib/auth.ts` resolve the user from either the session cookie (web) or an `Authorization: Bearer` token (mobile app, no cookies)
 - `user_profiles` row auto-created on signup via `handle_new_user()` trigger
 - No self-signup: `/signup` is "Request access" → `access_requests` row (public `POST /api/access-requests`). Admin approves/rejects on the Users page; approval creates the user via `auth.admin.generateLink` and emails an invite through Resend (`lib/email.ts`). The link hits `GET /api/auth/confirm` (`verifyOtp`) → `/set-password`. Supabase's own "Allow new users to sign up" should be OFF
 - Session inactivity timeout handled in `hooks/use-session-timeout.ts`

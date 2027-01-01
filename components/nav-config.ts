@@ -24,8 +24,10 @@ export type NavItem = {
   href: string;
   icon: React.ElementType;
   badge?: number;
-  /** Hidden from sellers and viewers. */
+  /** Hidden from managers, sellers and viewers. */
   adminOnly?: boolean;
+  /** Hidden from sellers and viewers. */
+  reviewerOnly?: boolean;
 };
 
 /** Key into the Sidebar.groups message namespace. */
@@ -36,7 +38,7 @@ export const NAV_GROUPS: { groupKey: NavGroupKey; items: NavItem[] }[] = [
     groupKey: "shop",
     items: [
       { titleKey: "dashboard", href: "/dashboard", icon: House },
-      { titleKey: "orderApprovals", href: "/orders", icon: ClipboardCheck, adminOnly: true },
+      { titleKey: "orderApprovals", href: "/orders", icon: ClipboardCheck, reviewerOnly: true },
       // Sellers sell by sending an order; New Sale is a direct sale.
       { titleKey: "newSale", href: "/sales", icon: ShoppingCart, adminOnly: true },
       { titleKey: "salesLog", href: "/sales/log", icon: ReceiptText },

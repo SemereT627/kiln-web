@@ -62,7 +62,7 @@ export function testDatabase() {
 export const one = async (db: Client, sql: string, params: unknown[] = []) =>
   (await db.query(sql, params)).rows[0];
 
-export async function addUser(db: Client, role: "admin" | "seller" | "viewer") {
+export async function addUser(db: Client, role: "admin" | "manager" | "seller" | "viewer") {
   const { id } = await one(
     db,
     `INSERT INTO auth.users (raw_user_meta_data) VALUES ('{"full_name":"Test"}') RETURNING id`,
@@ -110,14 +110,20 @@ export const stockOf = async (db: Client, product: string) =>
 export async function createOrder(
   db: Client,
   seller: string,
-  items: { ceramicId: string; quantity: number }[],
-  { method = "cash", clientId = null as string | null, bank = null as string | null } = {},
+  items: { ceramicId: string; quantity: number; agreedPrice?: number }[],
+  {
+    method = "cash",
+    clientId = null as string | null,
+    bank = null as string | null,
+    leftAt = null as string | null,
+  } = {},
 ) {
-  return (await one(db, "SELECT * FROM create_order($1, $2, $3, NULL, $4, $5)", [
+  return (await one(db, "SELECT * FROM create_order($1, $2, $3, NULL, $4, $5, $6)", [
     seller,
     method,
     bank,
     clientId,
     JSON.stringify(items),
+    leftAt,
   ])) as { order_id: string; created: boolean };
 }
