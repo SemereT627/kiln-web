@@ -271,8 +271,7 @@ export default function CeramicTypesPage() {
     <PageLayout
       aside={
         <PageHeader
-          card
-          title="Ceramic Types"
+          title="Tile types"
           description="Define brand, size, and finish combinations."
           actions={
             <>
@@ -290,7 +289,7 @@ export default function CeramicTypesPage() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Search types"
-                className="pl-9 h-9 rounded-full border-transparent bg-muted dark:bg-muted"
+                className="pl-9 h-9"
                 value={searchTerm}
                 onChange={(e) => {
                   setSearchTerm(e.target.value);
@@ -402,31 +401,31 @@ export default function CeramicTypesPage() {
       }
     >
 
-      <div className="flex min-h-0 flex-col overflow-hidden rounded-[20px] bg-card">
+      <div className="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-card shadow-soft">
         <div className="flex-1 flex flex-col overflow-hidden">
           <div className="flex flex-col overflow-auto">
             <Table className="min-w-175">
-              <TableHeader className="border-b">
+              <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead
-                    className="sticky top-0 z-10 bg-card pl-4 cursor-pointer hover:text-foreground transition-colors"
+                    className="sticky top-0 z-10 bg-muted pl-4 cursor-pointer hover:text-foreground transition-colors"
                     onClick={() => handleSort("size")}
                   >
                     <div className="flex items-center gap-1">
                       Size {getSortIcon("size")}
                     </div>
                   </TableHead>
-                  <TableHead className="sticky top-0 z-10 bg-card">
+                  <TableHead className="sticky top-0 z-10 bg-muted">
                     Brand
                   </TableHead>
-                  <TableHead className="sticky top-0 z-10 bg-card">
+                  <TableHead className="sticky top-0 z-10 bg-muted">
                     Finish
                   </TableHead>
-                  <TableHead className="sticky top-0 z-10 bg-card">
+                  <TableHead className="sticky top-0 z-10 bg-muted">
                     Unit
                   </TableHead>
                   <TableHead
-                    className="sticky top-0 z-10 bg-card text-right cursor-pointer hover:text-foreground transition-colors"
+                    className="sticky top-0 z-10 bg-muted text-right cursor-pointer hover:text-foreground transition-colors"
                     onClick={() => handleSort("price_per_unit")}
                   >
                     <div className="flex items-center justify-end gap-1">
@@ -434,7 +433,7 @@ export default function CeramicTypesPage() {
                     </div>
                   </TableHead>
                   {isAdmin && (
-                    <TableHead className="sticky top-0 right-0 z-20 w-20 bg-card text-center">
+                    <TableHead className="sticky top-0 right-0 z-20 w-20 bg-muted text-center">
                       Actions
                     </TableHead>
                   )}

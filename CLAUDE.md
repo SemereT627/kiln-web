@@ -90,6 +90,15 @@ Three components in `components/` used across all pages — always prefer these 
 
 **Never use `confirm()` / `alert()` / raw `<img>` for product images.** These are all replaced.
 
+### Look
+
+Approved mockup: `docs/mockups/new-look.html`. Colours are tokens in `app/globals.css`, light and dark: `bg-ink` (near-black) for the one main button, `primary` (blue) for links and selected things. Inter everywhere.
+
+- `components/page-layout.tsx`: page frame, title and filters on top, table below; `columns` for pages with a side column. `FilterBar` holds filters
+- `components/page-header.tsx`: title, description, `actions`
+- `components/nav-config.ts`: sidebar links; `adminOnly` hides one from sellers and viewers
+- `components/dashboard/chart-card.tsx`: `DashCard` for Overview cards
+
 shadcn components available: see `components/ui/`. Includes `select.tsx` and `alert-dialog.tsx` in addition to the base set.
 
 ### Data Flow (Ceramics)

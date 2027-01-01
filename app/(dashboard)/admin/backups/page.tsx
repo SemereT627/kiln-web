@@ -97,7 +97,6 @@ export default function BackupsPage() {
       aside={
         <>
         <PageHeader
-          card
           title="Backups"
           description={<>A copy of all data and product images is saved off-site every night and kept for 30 days.</>}
           actions={
@@ -148,7 +147,7 @@ export default function BackupsPage() {
 
 
 
-      <div className="min-h-0 overflow-auto rounded-[20px] bg-card">
+      <div className="min-h-0 overflow-auto rounded-2xl bg-card shadow-soft">
         {isLoading ? (
           <div className="space-y-2 p-4">
             {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-10 w-full" />)}

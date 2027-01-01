@@ -1,6 +1,6 @@
 # Kiln roadmap
 
-**Status:** approved 2027-01-01, together with the look (fonts may still change). Phase 1 is written and tested on the `phase-1/protect-the-data` branches of both repositories. It is not live yet: see "Going live" under Phase 1.
+**Status:** approved 2027-01-01, together with the look (fonts may still change). Phase 1 is live (database, web and phone) since 2027-01-01. The new look is built on the `feat/new-look` branches of both repositories and is not live yet.
 
 Covers `kiln-web` and `kiln-mobile`. Based on a code review, read-only checks of the live database, and the product discussion of 31 December 2026.
 
@@ -63,7 +63,7 @@ Fixes to what exists. No change to how anyone works.
 
 **Still open:** error monitoring (item 12) needs a service chosen. `npm run local` starts a test copy of the whole app with made-up data; `npm run dev` still uses live data.
 
-**Going live, in this order:** back up; apply `supabase/migrations/20270101000000_protect_the_data.sql`; deploy the web; then publish the phone update. The new web version locks everyone out if it is deployed before the migration, because it reads a column the migration adds. The current web version and phone app keep working after the migration.
+**Live since 2027-01-01:** migration `20270101064715_protect_the_data.sql`, then the web, then the phone update.
 
 ## New look
 

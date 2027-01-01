@@ -190,7 +190,7 @@ function SalesDay({ date }: { date: string }) {
     return (
       <div className="flex h-full flex-col gap-4">
         <BackLink />
-        <EmptyState icon={Receipt} title="Invalid date" description="Open a day from the Sales Log." />
+        <EmptyState icon={Receipt} title="Invalid date" description="Open a day from the Sales log." />
       </div>
     );
   }
@@ -200,9 +200,10 @@ function SalesDay({ date }: { date: string }) {
 
   return (
     <PageLayout
+      columns
       aside={
         <>
-        <div className="space-y-3 rounded-[20px] bg-card p-5">
+        <div className="space-y-3 rounded-2xl bg-card shadow-soft p-5">
           <BackLink />
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -214,7 +215,7 @@ function SalesDay({ date }: { date: string }) {
                   year: "numeric",
                 })}
               </h1>
-              <p className="mt-0.5 text-sm text-muted-foreground">{formatEthiopian(day)} E.C.</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">{formatEthiopian(day)}</p>
             </div>
             <div className="flex shrink-0 items-center gap-1">
               <Button asChild variant="outline" size="icon" aria-label="Previous day">
@@ -272,7 +273,7 @@ function SalesDay({ date }: { date: string }) {
               variant="neutral"
             />
           </div>
-          <div className="flex flex-wrap gap-x-6 gap-y-1.5 rounded-[20px] bg-card px-5 py-3.5 text-sm">
+          <div className="flex flex-wrap gap-x-6 gap-y-1.5 rounded-2xl bg-card shadow-soft px-5 py-3.5 text-sm">
             {summary.byPayment.map((p) => (
               <span key={p.key} className="tabular-nums">
                 <span className="text-muted-foreground">{p.label}</span>{" "}
@@ -301,7 +302,7 @@ function SalesDay({ date }: { date: string }) {
         <>
 
 
-          <div className="flex min-h-0 flex-col overflow-hidden rounded-[20px] bg-card">
+          <div className="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-card shadow-soft">
             <div className="min-h-0 flex-1 overflow-auto">
               <Table className="min-w-190">
                 <TableHeader>
@@ -453,7 +454,7 @@ function BackLink() {
       className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
     >
       <ArrowLeft className="size-4" />
-      Sales Log
+      Sales log
     </Link>
   );
 }

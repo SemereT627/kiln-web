@@ -266,7 +266,7 @@ function Segmented<T extends string>({
           className={cn(
             "h-7 rounded-full px-3 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
             value === o.key
-              ? "bg-ink text-ink-foreground"
+              ? "bg-card text-foreground shadow-soft"
               : "text-muted-foreground hover:text-foreground",
           )}
         >
@@ -363,11 +363,10 @@ export default function AnalyticsPage() {
   const topProductMax = Math.max(...(data?.topProducts ?? []).map((p) => p.revenue), 1);
 
   return (
-    <div className="flex h-full flex-col animate-in fade-in duration-500">
+    <div className="flex h-full flex-col">
       <div className="flex-1 min-h-0 -m-4 p-4 overflow-y-auto overflow-x-hidden space-y-5 no-scrollbar">
         <PageHeader
-          wrap
-          title="Sales performance"
+          title="Reports"
           description="Sales, top sellers and stock health for the selected period."
           actions={
             <div className="flex flex-wrap items-center gap-2">
@@ -458,7 +457,6 @@ export default function AnalyticsPage() {
             {/* Sales over time */}
             <section className="space-y-3">
               <SectionHeader
-                eyebrow="Sales"
                 title="Sales over time"
                 description={`Per ${data.range.granularity} · ${data.range.days} days`}
               />
@@ -534,7 +532,6 @@ export default function AnalyticsPage() {
             {/* Top sellers */}
             <section className="space-y-3">
               <SectionHeader
-                eyebrow="Products"
                 title="Top sellers"
                 description="Ranked by revenue for the selected period."
               />
@@ -641,7 +638,6 @@ export default function AnalyticsPage() {
             {/* Seller performance */}
             <section className="space-y-3">
               <SectionHeader
-                eyebrow="Team"
                 title="Seller performance"
                 description="Who recorded the sales in this period."
               />
@@ -700,7 +696,6 @@ export default function AnalyticsPage() {
             {/* Stock health */}
             <section className="space-y-3">
               <SectionHeader
-                eyebrow="Inventory"
                 title="Stock health"
                 description="How fast stock is moving at the selected period's sales pace."
               />

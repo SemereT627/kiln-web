@@ -9,8 +9,8 @@ import type { LucideIcon } from "lucide-react";
 export type StatCardVariant = "neutral" | "primary" | "success" | "warning" | "danger" | "info";
 
 const STAT_ICON_STYLES: Record<StatCardVariant, string> = {
-  neutral: "bg-ink text-ink-foreground",
-  primary: "bg-primary text-primary-foreground",
+  neutral: "bg-secondary text-muted-foreground",
+  primary: "bg-accent text-accent-foreground",
   success: "bg-success/10 text-success",
   warning: "bg-warning/15 text-warning-foreground dark:text-warning",
   danger: "bg-destructive/10 text-destructive",
@@ -32,35 +32,22 @@ export function StatCard({
   variant: StatCardVariant;
   action?: React.ReactNode;
 }) {
-  // Label
-  // left with the icon (and optional action) right, then value, then
-  // supporting text pinned to the bottom so cards in a row line up.
   return (
-    <div className="flex min-w-0 flex-col rounded-[20px] bg-card px-5 py-4">
-      <div className="flex h-8 items-center justify-between gap-3">
-        <p className="min-w-0 truncate text-sm font-medium text-muted-foreground">
-          {title}
-        </p>
-        <div className="flex shrink-0 items-center gap-2">
-          {action}
-          <div
-            className={cn(
-              "flex size-8 items-center justify-center rounded-full",
-              STAT_ICON_STYLES[variant],
-            )}
-          >
-            <Icon className="size-4" strokeWidth={2} />
-          </div>
-        </div>
+    <div className="flex min-w-0 items-center gap-3.5 rounded-2xl bg-card px-4 py-4 shadow-soft">
+      <span
+        className={cn(
+          "flex size-10 shrink-0 items-center justify-center rounded-[9px]",
+          STAT_ICON_STYLES[variant],
+        )}
+      >
+        <Icon className="size-5" strokeWidth={1.8} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[12.5px] text-muted-foreground">{title}</p>
+        <div className="text-lg leading-snug font-semibold tracking-[-0.02em]">{value}</div>
+        {subtext && <p className="text-xs text-muted-foreground">{subtext}</p>}
       </div>
-      <div className="mt-0.5 text-2xl font-semibold leading-tight tracking-tight tabular-nums">
-        {value}
-      </div>
-      {subtext && (
-        <p className="mt-auto pt-1.5 text-xs leading-relaxed text-muted-foreground">
-          {subtext}
-        </p>
-      )}
+      {action}
     </div>
   );
 }

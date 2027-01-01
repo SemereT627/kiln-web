@@ -232,7 +232,7 @@ export default function AdminUsersPage() {
 
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center h-full gap-4 text-center animate-in fade-in duration-500">
+      <div className="flex flex-col items-center justify-center h-full gap-4 text-center">
         <AlertCircle className="size-12 text-destructive opacity-50" />
         <div>
           <h2 className="text-xl font-bold">Failed to load users</h2>
@@ -254,7 +254,6 @@ export default function AdminUsersPage() {
       aside={
         <>
         <PageHeader
-          card
           title="Users"
           description="Manage roles and permissions for all registered users."
           actions={
@@ -271,7 +270,7 @@ export default function AdminUsersPage() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Search users"
-                className="pl-9 h-9 rounded-full border-transparent bg-muted dark:bg-muted"
+                className="pl-9 h-9"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
@@ -307,25 +306,25 @@ export default function AdminUsersPage() {
         }
       />
 
-      <div className="min-h-0 flex flex-col overflow-hidden rounded-[20px] bg-card">
+      <div className="min-h-0 flex flex-col overflow-hidden rounded-2xl bg-card shadow-soft">
         <div className="flex-1 flex flex-col overflow-hidden">
           <div className="flex-1 flex flex-col overflow-auto">
             <Table className="min-w-200">
-              <TableHeader className="border-b">
+              <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="sticky top-0 z-10 bg-card pl-4">
+                  <TableHead className="sticky top-0 z-10 bg-muted pl-4">
                     User
                   </TableHead>
-                  <TableHead className="sticky top-0 z-10 bg-card">
+                  <TableHead className="sticky top-0 z-10 bg-muted">
                     Email
                   </TableHead>
-                  <TableHead className="sticky top-0 z-10 bg-card">
+                  <TableHead className="sticky top-0 z-10 bg-muted">
                     Role
                   </TableHead>
-                  <TableHead className="sticky top-0 z-10 bg-card">
+                  <TableHead className="sticky top-0 z-10 bg-muted">
                     Joined
                   </TableHead>
-                  <TableHead className="sticky top-0 right-0 z-20 w-12 bg-card text-center">
+                  <TableHead className="sticky top-0 right-0 z-20 w-12 bg-muted text-center">
                     Actions
                   </TableHead>
                 </TableRow>

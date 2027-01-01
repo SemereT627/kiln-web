@@ -245,11 +245,10 @@ function SalesLogPageInner() {
       aside={
         <>
         <PageHeader
-          card
-          title="Sales Log"
+          title="Sales log"
           description={<>Click a date to view that day&apos;s transactions.</>}
-        >
-          <div className="flex flex-wrap items-center gap-2">
+          actions={
+          <>
             <DateRangePicker
               from={dateFrom}
               to={dateTo}
@@ -267,11 +266,12 @@ function SalesLogPageInner() {
               }}
             >
               <Upload className="h-4 w-4" />
-              Import Log
+              Import log
             </Button>
-          </div>
-        </PageHeader>
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-1">
+          </>
+          }
+        />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <StatCard
             title="Total Transactions"
             value={totalTransactions}
@@ -308,7 +308,7 @@ function SalesLogPageInner() {
             icon={Package}
             variant="success"
           />
-          <div className="col-span-2 flex *:w-full sm:col-span-1 xl:col-span-1">
+          <div className="col-span-2 flex *:w-full sm:col-span-1">
             <StatCard
               title="Days Recorded"
               value={daysCount}
@@ -344,21 +344,21 @@ function SalesLogPageInner() {
             </div>
           </div>
         ) : (
-          <div className="min-h-0 flex flex-col overflow-hidden rounded-[20px] bg-card">
+          <div className="min-h-0 flex flex-col overflow-hidden rounded-2xl bg-card shadow-soft">
             <div className="flex-1 flex flex-col overflow-auto">
               <Table className="min-w-125">
-                <TableHeader className="border-b">
+                <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className="sticky top-0 z-10 bg-card pl-4">
+                    <TableHead className="sticky top-0 z-10 bg-muted pl-4">
                       Date
                     </TableHead>
-                    <TableHead className="sticky top-0 z-10 bg-card text-right">
+                    <TableHead className="sticky top-0 z-10 bg-muted text-right">
                       Transactions
                     </TableHead>
-                    <TableHead className="sticky top-0 z-10 bg-card text-right">
+                    <TableHead className="sticky top-0 z-10 bg-muted text-right">
                       Total Sold
                     </TableHead>
-                    <TableHead className="sticky top-0 z-10 bg-card text-right">
+                    <TableHead className="sticky top-0 z-10 bg-muted text-right">
                       Revenue
                     </TableHead>
                   </TableRow>
@@ -536,7 +536,7 @@ function SalesLogPageInner() {
               <span className="flex size-7 items-center justify-center rounded-lg bg-primary/10">
                 <Upload className="h-3.5 w-3.5 text-primary" />
               </span>
-              Import Sales Log
+              Import sales log
             </DialogTitle>
             <DialogDescription>
               Paste tab-separated data (copied from Excel / Sheets). Dates must

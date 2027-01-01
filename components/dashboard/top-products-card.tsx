@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Layers, Trophy } from "lucide-react";
+import { Layers } from "lucide-react";
 import { formatNumber } from "@/lib/utils";
 import { DashCard } from "@/components/dashboard/chart-card";
 import { ProductImage } from "@/components/product-image";
@@ -34,9 +34,7 @@ export function TopProductsCard({
   return (
     <DashCard
       className={className}
-      icon={Trophy}
       title={t("title")}
-      contentClassName="no-scrollbar overflow-y-auto"
     >
       {top.length === 0 ? (
         <p className="py-10 text-center text-sm text-muted-foreground">{t("noData")}</p>
@@ -51,7 +49,7 @@ export function TopProductsCard({
           </thead>
           <tbody>
             {top.map((p) => (
-              <tr key={p.id} className="border-t border-dashed">
+              <tr key={p.id} className="border-t border-border/60">
                 <td className="py-3">
                   <Link
                     href={`/inventory/${p.id}`}
@@ -72,7 +70,7 @@ export function TopProductsCard({
               </tr>
             ))}
             {otherSold > 0 && (
-              <tr className="border-t border-dashed">
+              <tr className="border-t border-border/60">
                 <td className="py-3">
                   <span className="flex items-center gap-2.5 font-medium">
                     <Layers className="size-4 w-6 shrink-0 text-muted-foreground" />

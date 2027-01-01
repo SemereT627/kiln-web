@@ -177,7 +177,7 @@ export function AuditDiffDialog({
                   href={`/sales/log?order=${targetId}`}
                   className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-ink px-3 text-xs font-medium text-ink outline-none transition-colors hover:bg-ink hover:text-ink-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
-                  View in Sales Log
+                  View in Sales log
                   <ExternalLink className="size-3" />
                 </Link>
               )}

@@ -17,7 +17,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import { User, LogOut, ChevronsUpDown, ChevronDown } from "lucide-react";
+import { User, LogOut, ChevronsUpDown } from "lucide-react";
 
 /** Mirrors the trigger's layout exactly, so nothing shifts once the user loads. */
 function UserMenuSkeleton() {
@@ -56,7 +56,7 @@ function EmailWithBreak({ email }: { email?: string | null }) {
 
 /**
  * Account menu. `sidebar` sits in the phone menu's footer; `pill` is the
- * white avatar + name + email pill at the right of the desktop top nav.
+ * round avatar at the right of the desktop top bar.
  */
 export function UserMenu({ variant = "sidebar" }: { variant?: "sidebar" | "pill" }) {
   const router = useRouter();
@@ -78,7 +78,7 @@ export function UserMenu({ variant = "sidebar" }: { variant?: "sidebar" | "pill"
 
   const pill = variant === "pill";
   if (isLoading && !user) {
-    return pill ? <Skeleton className="h-14 w-14 rounded-full xl:w-60" /> : <UserMenuSkeleton />;
+    return pill ? <Skeleton className="size-9 rounded-full" /> : <UserMenuSkeleton />;
   }
 
   const content = (
@@ -125,17 +125,11 @@ export function UserMenu({ variant = "sidebar" }: { variant?: "sidebar" | "pill"
     return (
       <DropdownMenu>
         <DropdownMenuTrigger
-          className="flex h-14 shrink-0 items-center gap-3 rounded-full bg-card p-2 outline-none transition-colors hover:bg-card/80 focus-visible:ring-2 focus-visible:ring-ring/50 data-[state=open]:ring-1 data-[state=open]:ring-border xl:pr-4"
+          aria-label={user?.full_name ?? "Account"}
+          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#143c43] text-[13px] font-semibold text-[#d3f29a] shadow-soft outline-none focus-visible:ring-2 focus-visible:ring-ring"
           title={[user?.full_name, user?.email].filter(Boolean).join("\n")}
         >
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
-            {initials}
-          </span>
-          <span className="hidden min-w-0 max-w-44 flex-col items-start text-left leading-tight xl:flex">
-            <span className="w-full truncate text-sm font-semibold">{user?.full_name ?? "User"}</span>
-            <span className="mt-0.5 w-full truncate text-[11px] text-muted-foreground">{user?.email}</span>
-          </span>
-          <ChevronDown className="hidden size-4 shrink-0 xl:block" />
+          {initials}
         </DropdownMenuTrigger>
         {content}
       </DropdownMenu>
@@ -148,7 +142,7 @@ export function UserMenu({ variant = "sidebar" }: { variant?: "sidebar" | "pill"
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton className="h-auto min-h-11 py-1.5 px-2.5 gap-2.5 rounded-lg hover:bg-muted data-[state=open]:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:h-10 group-data-[collapsible=icon]:w-10 group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-full">
-              <div className="h-8 w-8 rounded-full bg-primary/10 text-primary ring-1 ring-primary/15 flex items-center justify-center text-xs font-bold shrink-0">
+              <div className="h-8 w-8 rounded-full bg-[#143c43] text-[#d3f29a] flex items-center justify-center text-xs font-bold shrink-0">
                 {initials}
               </div>
               <div
