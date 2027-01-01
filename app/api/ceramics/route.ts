@@ -27,6 +27,13 @@ const SORTABLE_COLUMNS = [
   "updated_at",
 ] as const;
 import { requireAdmin, requireUser } from "@/lib/auth";
+import { fetchRows } from "@/lib/fetch-rows";
+
+const duplicateCode = () =>
+  NextResponse.json(
+    { error: "This product code is already used. Check the archived products too." },
+    { status: 409 },
+  );
 
 export async function GET(request: Request) {
   try {
@@ -72,25 +79,24 @@ export async function GET(request: Request) {
       if (brandId) q = q.eq("brand_id", brandId);
       if (finishName) q = q.eq("finish_name", finishName);
       if (size) q = q.eq("size", size);
+      // Archived products only show when asked for: "archived" on its own, "all" with the rest.
+      if (status === "archived") q = q.not("archived_at", "is", null);
+      else if (status !== "all") q = q.is("archived_at", null);
       if (status === "in") q = q.gt("current_stock", 5);
       else if (status === "low") q = q.gt("current_stock", 0).lte("current_stock", 5);
       else if (status === "out") q = q.lte("current_stock", 0);
       return q;
     };
 
-    let query = applyFilters(
+    const query = applyFilters(
       supabase.from("vw_ceramics_inventory").select("*", { count: "exact" }),
     );
 
-    // Allow fetching all if limit is -1
-    if (limit !== -1) {
-      const offset = (page - 1) * limit;
-      query = query.range(offset, offset + limit - 1);
-    }
-
-    const { data, error, count } = await query.order(sortBy, { ascending: order === "asc" });
-
-    if (error) throw error;
+    const { rows: data, count } = await fetchRows<any>(
+      query.order(sortBy, { ascending: order === "asc" }).order("id"),
+      page,
+      limit,
+    );
 
     // Summary across the ENTIRE filtered set (not just the current page) —
     // aggregated in Postgres (get_ceramics_summary), not by fetching every
@@ -146,7 +152,7 @@ export async function GET(request: Request) {
       return a.size.localeCompare(b.size, undefined, { numeric: true });
     });
     
-    const formattedData = (data || []).map((item: any) => ({
+    const formattedData = data.map((item: any) => ({
       _id: item.id,
       productId: item.product_code,
       name: item.name,
@@ -161,6 +167,7 @@ export async function GET(request: Request) {
       soldStock: item.sold_stock,
       currentStock: item.current_stock,
       imageUrl: item.image_url,
+      archivedAt: item.archived_at,
       createdAt: item.created_at,
       updatedAt: item.updated_at
     }));
@@ -169,7 +176,7 @@ export async function GET(request: Request) {
     // but better to keep it consistent.
     return NextResponse.json({
       data: formattedData,
-      total: count || 0,
+      total: count,
       page: limit === -1 ? 1 : page,
       limit: limit === -1 ? count : limit,
       summary: {
@@ -263,6 +270,7 @@ export async function POST(request: Request) {
     return NextResponse.json(formattedData, { status: 201 });
   } catch (error: any) {
     console.error("POST Ceramic Error:", error);
+    if (error.code === "23505") return duplicateCode();
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

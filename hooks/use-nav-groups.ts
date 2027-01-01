@@ -88,7 +88,8 @@ export function useNavGroups() {
       label: tGroups("sales"),
       items: isAdmin
         ? [...salesItems, { ...orderApprovalsItem, badge: pendingOrderCount }]
-        : salesItems,
+        : // Sellers sell by sending an order; New Sale is a direct sale.
+          salesItems.filter((item) => item.href !== "/sales"),
     },
   ];
   if (isAdmin) {

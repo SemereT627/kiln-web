@@ -55,6 +55,12 @@ export async function POST(
           { status: 400 },
         );
       }
+      if (error.code === "KL002") {
+        return NextResponse.json(
+          { error: "This order was already reviewed. Refresh to see its status." },
+          { status: 409 },
+        );
+      }
       console.error("approve_order RPC failed:", error);
       return NextResponse.json(
         { error: "Couldn't approve this order. Please try again." },

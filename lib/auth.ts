@@ -70,7 +70,7 @@ async function getRequestUser(request?: Request): Promise<User | null> {
   return meetsAssurance(identity, role) ? identity.user : null;
 }
 
-/** Looks up a user's role directly via service role — no session/cookie
+/** Null for deactivated users. Looks up a user's role directly via service role — no session/cookie
  * dependency, so this is also safe to call from proxy.ts. */
 export async function getRole(userId: string): Promise<string | null> {
   const supabase = await createServiceClient();
@@ -78,6 +78,7 @@ export async function getRole(userId: string): Promise<string | null> {
     .from("user_profiles")
     .select("role")
     .eq("id", userId)
+    .is("deactivated_at", null)
     .single();
   return profile?.role ?? null;
 }

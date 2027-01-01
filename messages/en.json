@@ -125,6 +125,7 @@
     "statusIn": "In Stock",
     "statusLow": "Low Stock",
     "statusOut": "Out of Stock",
+    "statusArchived": "Archived",
     "clearFilters": "Clear Filters",
     "clear": "Clear",
     "sortBy": "Sort by",
@@ -146,15 +147,18 @@
     "dotOut": "Out",
     "actions": "Actions",
     "edit": "Edit",
-    "delete": "Delete",
+    "archive": "Archive",
+    "restore": "Restore",
+    "archivedToast": "Product archived",
+    "restoredToast": "Product restored",
+    "archiveFailed": "Couldn't update the product. Please try again.",
     "emptyTitle": "No products found",
     "emptyFiltered": "Try adjusting your search or filters.",
     "emptyDefault": "Add your first product to get started.",
     "showing": "Showing {from} to {to} of {total} products",
-    "deleteDialog": {
-      "title": "Delete Product",
-      "description": "This will permanently delete the product and all associated stock entries. This action cannot be undone.",
-      "confirmLabel": "Delete"
+    "archiveDialog": {
+      "title": "Archive product",
+      "description": "The product leaves the inventory, the phone catalog and stock totals. Its sales and stock history stay, and you can restore it from the Archived filter."
     },
     "stockBreakdown": {
       "title": "Stock breakdown",

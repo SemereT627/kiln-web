@@ -4,12 +4,13 @@ import { requireSeller } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { parseBody } from "@/lib/validate";
 import { z } from "zod";
+import { fetchRows } from "@/lib/fetch-rows";
 
 const createOrderSchema = z.object({
   items: z
     .array(
       z.object({
-        ceramicId: z.string().min(1, "ceramicId is required"),
+        ceramicId: z.guid("ceramicId is required"),
         quantity: z.number().positive("quantity must be greater than 0"),
       }),
     )
@@ -17,13 +18,8 @@ const createOrderSchema = z.object({
   paymentMethod: z.enum(["cash", "bank_transfer", "credit"]),
   bankAccount: z.string().trim().nullable().optional(),
   notes: z.string().nullable().optional(),
-  clientId: z.string().nullable().optional(),
+  clientId: z.guid().nullable().optional(),
 });
-
-interface OrderItemInput {
-  ceramicId: string;
-  quantity: number;
-}
 
 function formatOrder(order: any) {
   const items = (order.order_items || []).map((item: any) => {
@@ -146,28 +142,26 @@ export async function GET(request: Request) {
     if (paymentStatus) {
       query = query.eq("payment_status", paymentStatus);
     }
+    // Addis Ababa days, as in /api/sales.
     if (dateFrom) {
-      query = query.gte("created_at", `${dateFrom}T00:00:00.000Z`);
+      query = query.gte("created_at", `${dateFrom}T00:00:00.000+03:00`);
     }
     if (dateTo) {
-      query = query.lte("created_at", `${dateTo}T23:59:59.999Z`);
+      query = query.lte("created_at", `${dateTo}T23:59:59.999+03:00`);
     }
     if (mineOnly || !isAdmin) {
       query = query.eq("seller_id", user.id);
     }
-    if (limit !== -1) {
-      const offset = (page - 1) * limit;
-      query = query.range(offset, offset + limit - 1);
-    }
 
-    const { data, error, count } = await query.order("created_at", {
-      ascending: false,
-    });
-    if (error) throw error;
+    const { rows: data, count } = await fetchRows<any>(
+      query.order("created_at", { ascending: false }).order("id"),
+      page,
+      limit,
+    );
 
     return NextResponse.json({
-      data: (data || []).map(formatOrder),
-      total: count || 0,
+      data: data.map(formatOrder),
+      total: count,
       page: limit === -1 ? 1 : page,
       limit: limit === -1 ? count : limit,
     });
@@ -187,7 +181,7 @@ export async function POST(request: Request) {
     const parsed = await parseBody(request, createOrderSchema);
     if ("response" in parsed) return parsed.response;
     const { paymentMethod, clientId } = parsed.data;
-    const items: OrderItemInput[] = parsed.data.items;
+    const { items } = parsed.data;
     const bankAccount = parsed.data.bankAccount ?? null;
     const notes = parsed.data.notes ?? null;
 
@@ -200,64 +194,36 @@ export async function POST(request: Request) {
 
     const supabase = await createServiceClient();
 
-    const ceramicIds = items.map((i) => i.ceramicId);
-    const { data: ceramics, error: ceramicsError } = await supabase
-      .from("vw_ceramics_inventory")
-      .select("id, price_per_unit")
-      .in("id", ceramicIds);
-    if (ceramicsError) throw ceramicsError;
-
-    const priceMap = new Map<string, number>(
-      (ceramics || []).map(
-        (c: { id: string; price_per_unit: number | null }) => [
-          c.id,
-          c.price_per_unit ?? 0,
-        ],
-      ),
-    );
-
-    const unknownId = ceramicIds.find((cid) => !priceMap.has(cid));
-    if (unknownId) {
+    const { data: order, error } = await supabase
+      .rpc("create_order", {
+        p_seller_id: seller.id,
+        p_payment_method: paymentMethod,
+        p_bank_account: bankAccount,
+        p_notes: notes,
+        p_client_id: clientId ?? null,
+        p_items: items,
+      })
+      .single<{ order_id: string; created: boolean }>();
+    if (error?.code === "KL001") {
       return NextResponse.json(
-        { error: `Unknown ceramic in order: ${unknownId}` },
+        { error: "A product in this order was not found or has no price" },
         { status: 400 },
       );
     }
-
-    const { data: order, error: orderError } = await supabase
-      .from("orders")
-      .insert([
-        {
-          seller_id: seller.id,
-          payment_method: paymentMethod,
-          bank_account: paymentMethod === "bank_transfer" ? bankAccount : null,
-          payment_status: paymentMethod === "credit" ? "unpaid" : "paid",
-          notes,
-          client_id: clientId,
-        },
-      ])
-      .select()
-      .single();
-    if (orderError) throw orderError;
-
-    const { error: itemsError } = await supabase.from("order_items").insert(
-      items.map((item) => ({
-        order_id: order.id,
-        ceramic_id: item.ceramicId,
-        quantity: item.quantity,
-        price_at_sale: priceMap.get(item.ceramicId) ?? 0,
-      })),
-    );
-    if (itemsError) throw itemsError;
+    if (error?.code === "KL003") {
+      return NextResponse.json({ error: "Couldn't save this order" }, { status: 409 });
+    }
+    if (error) throw error;
+    if (!order.created) return NextResponse.json({ id: order.order_id });
 
     await logAudit({
       actor: seller,
       action: "order.create",
       targetTable: "orders",
-      targetId: order.id,
+      targetId: order.order_id,
       after: {
         paymentMethod,
-        bankAccount: order.bank_account,
+        bankAccount: paymentMethod === "bank_transfer" ? bankAccount : null,
         items: items.map((i) => ({
           ceramicId: i.ceramicId,
           quantity: i.quantity,
@@ -266,7 +232,7 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json(
-      { id: order.id, status: order.status },
+      { id: order.order_id, status: "pending" },
       { status: 201 },
     );
   } catch (error: any) {

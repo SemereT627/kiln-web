@@ -45,9 +45,17 @@ export async function POST(
         reviewed_at: new Date().toISOString(),
       })
       .eq("id", id)
+      // Still pending at this moment, not only when it was read above.
+      .eq("status", "pending")
       .select()
-      .single();
+      .maybeSingle();
     if (error) throw error;
+    if (!data) {
+      return NextResponse.json(
+        { error: "This order was already reviewed. Refresh to see its status." },
+        { status: 409 },
+      );
+    }
 
     await logAudit({
       actor: admin,

@@ -8,9 +8,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 npm run dev       # start dev server (localhost:3000)
 npm run build     # production build
 npm run lint      # ESLint
+npm run test:db   # start the local test database (Docker), once
+npm test          # tests; needs the test database
 ```
 
-No test suite is configured.
+Tests (`tests/`, `node --test`) build a throwaway Postgres 17 database from `tests/db/supabase-stub.sql` + `supabase/schema.sql` + `supabase/migrations/`. They never use `.env`. Set `BASELINE=1` to run them without the migrations. GitHub Actions runs them on every pull request.
+
+`npm run dev` uses the live database in `.env`. Do not try out writes there. Use `npm run local` instead: a full test copy on this computer (Docker) with made-up data, at http://localhost:3100. Sign-ins are in `scripts/local.mjs`; `npm run local -- reset` starts over; `npx supabase stop` shuts its database down.
 
 ## Environment Variables
 
@@ -59,7 +63,7 @@ All routes follow this pattern:
 
 ### Database
 
-Schema lives in `supabase/schema.sql` (run manually in Supabase SQL editor).
+`supabase/schema.sql` is an exact copy of the live schema on 2026-12-31. Do not edit it. Every later change is a new file, `supabase/migrations/<timestamp>_name.sql`. A fresh install runs `schema.sql`, then the migrations in name order. Older files are in `supabase/migrations-archive/`, already part of `schema.sql`.
 
 Key design decisions:
 
@@ -67,8 +71,11 @@ Key design decisions:
 - `stock_entries.entry_type` ∈ `{Restock, Adjustment, Return}`; `direction` ∈ `{add, remove}`; `reason` required only for `Adjustment`
 - `ceramic_types` encodes brand + size + finish + unit + price; ceramics reference a type
 - `get_my_role()` SQL function avoids RLS recursion when checking roles
-- One-admin constraint enforced via partial unique index: `CREATE UNIQUE INDEX one_admin_only ON user_profiles (role) WHERE (role = 'admin')`
-- Two sale-creation paths both write `sales`: a direct POS-style sale (`POST /api/sales/sync`, mobile "Sell" tab, gated by `requireSeller()`) and an `orders` → admin-approval workflow (`orders` + `order_items`, approved via the `approve_order` RPC, which inserts `sales` rows — with optional admin qty/price overrides — only at approval time, not at order submission)
+- `check_sale_stock` locks the ceramic row, so two sales of one product take turns and cannot oversell. Insert the sales of one order in `ceramic_id` order, or two orders can deadlock
+- Products are archived (`ceramics.archived_at`), never deleted. Lists hide archived products unless `status=archived` or `status=all`. Users are deactivated (`user_profiles.deactivated_at`), never deleted; `getRole()` and `get_my_role()` return null for them
+- Orders are written only through `create_order` / `update_order` / `approve_order` (all-or-nothing, service role only). They raise codes `KL001`–`KL004`, listed in the Phase 1 migration
+- Supabase returns at most 1,000 rows per request: load lists with `fetchRows()` (`lib/fetch-rows.ts`) and end the ordering with `id`
+- Two sale-creation paths both write `sales`: a direct sale (`POST /api/sales`, web New Sale page, admin only) and an `orders` → admin-approval workflow (`orders` + `order_items`, approved via the `approve_order` RPC, which inserts `sales` rows — with optional admin qty/price overrides — only at approval time, not at order submission)
 - `returns`/`return_items` are partial, per-line-item returns against an already-approved order, admin-recorded on web only (no seller request/approval cycle); a `Return` stock entry restores stock without touching the original `sales` row
 
 ### Shared UI Components
@@ -108,7 +115,7 @@ Frontend uses **TanStack React Query** for all data fetching/mutation. No Redux 
 ### Auth & Roles
 
 - Three roles: `admin` (full access), `seller` (record sales/orders + view catalog/stock — mobile app + web), `viewer` (read-only)
-- RLS grants admin ALL and SELECT to `authenticated` only (no anon reads; migration 0011) — `INSERT`/`UPDATE`/`DELETE` require `get_my_role() = 'admin'`. Seller writes (direct sales, order submission) don't go through RLS: they hit API routes gated by `requireSeller()` that use `createServiceClient()` (service role, bypasses RLS)
+- RLS grants admin ALL and SELECT to `authenticated` only (no anon reads; migration 0011) — `INSERT`/`UPDATE`/`DELETE` require `get_my_role() = 'admin'`. Seller writes (orders, return requests) don't go through RLS: they hit API routes gated by `requireSeller()` that use `createServiceClient()` (service role, bypasses RLS)
 - `requireAdmin()` / `requireSeller()` in `lib/auth.ts` resolve the user from either the session cookie (web) or an `Authorization: Bearer` token (mobile app, no cookies)
 - `user_profiles` row auto-created on signup via `handle_new_user()` trigger
 - No self-signup: `/signup` is "Request access" → `access_requests` row (public `POST /api/access-requests`). Admin approves/rejects on the Users page; approval creates the user via `auth.admin.generateLink` and emails an invite through Resend (`lib/email.ts`). The link hits `GET /api/auth/confirm` (`verifyOtp`) → `/set-password`. Supabase's own "Allow new users to sign up" should be OFF

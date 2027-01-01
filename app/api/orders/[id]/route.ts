@@ -12,7 +12,7 @@ const updateOrderSchema = z.object({
   items: z
     .array(
       z.object({
-        id: z.string().min(1),
+        id: z.guid(),
         quantity: z.number().positive("quantity must be greater than 0"),
       }),
     )
@@ -186,26 +186,20 @@ export async function PATCH(
       return NextResponse.json({ error: "Only pending orders can be edited" }, { status: 400 });
     }
 
-    const updates: any = {};
-    if (body.paymentMethod !== undefined) updates.payment_method = body.paymentMethod;
-    if (body.bankAccount !== undefined) updates.bank_account = body.bankAccount;
-    if (body.notes !== undefined) updates.notes = body.notes;
-
-    if (Object.keys(updates).length > 0) {
-      const { error: updateError } = await supabase.from("orders").update(updates).eq("id", id);
-      if (updateError) throw updateError;
+    const { items, ...changes } = body;
+    const { error } = await supabase.rpc("update_order", {
+      p_order_id: id,
+      p_changes: changes,
+      p_items: items ?? null,
+    });
+    // Someone else can approve or reject it between the check above and here.
+    if (error?.code === "KL002") {
+      return NextResponse.json({ error: "Only pending orders can be edited" }, { status: 400 });
     }
-
-    if (Array.isArray(body.items)) {
-      for (const item of body.items) {
-        const { error: itemError } = await supabase
-          .from("order_items")
-          .update({ quantity: item.quantity })
-          .eq("id", item.id)
-          .eq("order_id", id);
-        if (itemError) throw itemError;
-      }
+    if (error?.code === "KL004") {
+      return NextResponse.json({ error: "Order item not found" }, { status: 400 });
     }
+    if (error) throw error;
 
     const { data: after, error: afterError } = await supabase
       .from("orders")

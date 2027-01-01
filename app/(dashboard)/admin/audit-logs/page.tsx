@@ -167,9 +167,9 @@ export default function AuditLogsPage() {
   const { data: ceramicsData } = useQuery<{
     data: { _id: string; name: string; productId: string }[];
   }>({
-    queryKey: ["ceramics", "list", "all"],
+    queryKey: ["ceramics", "list", "with-archived"],
     queryFn: async () => {
-      const res = await fetch("/api/ceramics?limit=-1");
+      const res = await fetch("/api/ceramics?limit=-1&status=all");
       if (!res.ok) throw new Error("Failed to fetch ceramics");
       return res.json();
     },

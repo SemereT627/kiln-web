@@ -11,6 +11,8 @@ const updateCeramicSchema = z.object({
   typeId: z.string().min(1).optional(),
   imageUrl: z.string().nullable().optional(),
   initialStock: z.union([z.number(), z.string()]).optional(),
+  // Products are archived, never deleted: their sales stay in every report.
+  archived: z.boolean().optional(),
 });
 
 export async function GET(
@@ -53,6 +55,7 @@ export async function GET(
       soldStock: data.sold_stock,
       currentStock: data.current_stock,
       imageUrl: data.image_url,
+      archivedAt: data.archived_at,
       createdAt: data.created_at,
       updatedAt: data.updated_at
     };
@@ -91,6 +94,9 @@ export async function PUT(
     if (body.name !== undefined) updates.name = body.name;
     if (body.typeId !== undefined) updates.type_id = body.typeId;
     if (body.imageUrl !== undefined) updates.image_url = body.imageUrl;
+    if (body.archived !== undefined) {
+      updates.archived_at = body.archived ? new Date().toISOString() : null;
+    }
 
     const { error: ceramicError } = await supabase
       .from("ceramics")
@@ -144,13 +150,19 @@ export async function PUT(
       soldStock: result.sold_stock,
       currentStock: result.current_stock,
       imageUrl: result.image_url,
+      archivedAt: result.archived_at,
       createdAt: result.created_at,
       updatedAt: result.updated_at
     };
 
     await logAudit({
       actor: admin,
-      action: "ceramic.update",
+      action:
+        body.archived === undefined
+          ? "ceramic.update"
+          : body.archived
+            ? "ceramic.archive"
+            : "ceramic.restore",
       targetTable: "ceramics",
       targetId: id,
       before: before
@@ -159,6 +171,7 @@ export async function PUT(
             name: before.name,
             imageUrl: before.image_url,
             initialStock: before.initial_stock,
+            archivedAt: before.archived_at,
           }
         : null,
       after: {
@@ -166,52 +179,11 @@ export async function PUT(
         name: formattedData.name,
         imageUrl: formattedData.imageUrl,
         initialStock: formattedData.initialStock,
+        archivedAt: formattedData.archivedAt,
       },
     });
 
     return NextResponse.json(formattedData);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-}
-
-export async function DELETE(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const admin = await requireAdmin(request);
-    if (!admin) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-
-    const { id } = await params;
-    const supabase = await createClient();
-
-    const { data: before } = await supabase
-      .from("vw_ceramics_inventory")
-      .select("*")
-      .eq("id", id)
-      .single();
-
-    const { error } = await supabase
-      .from("ceramics")
-      .delete()
-      .eq("id", id);
-
-    if (error) throw error;
-
-    await logAudit({
-      actor: admin,
-      action: "ceramic.delete",
-      targetTable: "ceramics",
-      targetId: id,
-      before: before
-        ? { productId: before.product_code, name: before.name }
-        : null,
-    });
-
-    return NextResponse.json({ message: "Deleted successfully" });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

@@ -17,7 +17,8 @@ import {
   Plus,
   MoreHorizontal,
   Download,
-  Trash2,
+  Archive,
+  ArchiveRestore,
   Edit,
   ArrowUpDown,
   ArrowUp,
@@ -54,6 +55,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { cn, formatNumber } from "@/lib/utils";
 import { useUser } from "@/components/user-provider";
+import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { PageHeader } from "@/components/page-header";
 import { StockBreakdownDialog } from "@/components/inventory/stock-breakdown-dialog";
@@ -76,7 +78,7 @@ export default function InventoryPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<any>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmArchiveId, setConfirmArchiveId] = useState<string | null>(null);
   const [isStockDrawerOpen, setIsStockDrawerOpen] = useState(false);
 
   // Filter state
@@ -165,15 +167,21 @@ export default function InventoryPage() {
     },
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await fetch(`/api/ceramics/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Failed to delete product");
+  const archiveMutation = useMutation({
+    mutationFn: async ({ id, archived }: { id: string; archived: boolean }) => {
+      const res = await fetch(`/api/ceramics/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ archived }),
+      });
+      if (!res.ok) throw new Error(t("archiveFailed"));
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (_, { archived }) => {
+      toast.success(archived ? t("archivedToast") : t("restoredToast"));
       queryClient.invalidateQueries({ queryKey: ["ceramics"] });
     },
+    onError: (error) => toast.error(error.message),
   });
 
   const data = response?.data || [];
@@ -195,11 +203,6 @@ export default function InventoryPage() {
   const handleAdd = () => {
     setEditingProduct(null);
     setIsFormOpen(true);
-  };
-
-  const handleDelete = (e: React.MouseEvent, id: string) => {
-    e.stopPropagation();
-    setConfirmDeleteId(id);
   };
 
   const handleRowClick = (product: any) => {
@@ -353,6 +356,7 @@ export default function InventoryPage() {
                     { value: "in", label: t("statusIn") },
                     { value: "low", label: t("statusLow") },
                     { value: "out", label: t("statusOut") },
+                    { value: "archived", label: t("statusArchived") },
                   ],
                 },
               ].map((fl) => (
@@ -724,12 +728,23 @@ export default function InventoryPage() {
                                   <Edit className="mr-2 h-4 w-4" /> {t("edit")}
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
-                                <DropdownMenuItem
-                                  className="text-destructive flex items-center"
-                                  onClick={(e) => handleDelete(e, item._id)}
-                                >
-                                  <Trash2 className="mr-2 h-4 w-4" /> {t("delete")}
-                                </DropdownMenuItem>
+                                {item.archivedAt ? (
+                                  <DropdownMenuItem
+                                    className="flex items-center"
+                                    onClick={() =>
+                                      archiveMutation.mutate({ id: item._id, archived: false })
+                                    }
+                                  >
+                                    <ArchiveRestore className="mr-2 h-4 w-4" /> {t("restore")}
+                                  </DropdownMenuItem>
+                                ) : (
+                                  <DropdownMenuItem
+                                    className="flex items-center"
+                                    onClick={() => setConfirmArchiveId(item._id)}
+                                  >
+                                    <Archive className="mr-2 h-4 w-4" /> {t("archive")}
+                                  </DropdownMenuItem>
+                                )}
                               </DropdownMenuContent>
                             </DropdownMenu>
                           </TableCell>
@@ -810,17 +825,16 @@ export default function InventoryPage() {
       />
 
       <ConfirmDialog
-        open={!!confirmDeleteId}
+        open={!!confirmArchiveId}
         onOpenChange={(open) => {
-          if (!open) setConfirmDeleteId(null);
+          if (!open) setConfirmArchiveId(null);
         }}
-        title={t("deleteDialog.title")}
-        description={t("deleteDialog.description")}
-        confirmLabel={t("deleteDialog.confirmLabel")}
-        destructive
+        title={t("archiveDialog.title")}
+        description={t("archiveDialog.description")}
+        confirmLabel={t("archive")}
         onConfirm={() => {
-          if (confirmDeleteId) deleteMutation.mutate(confirmDeleteId);
-          setConfirmDeleteId(null);
+          if (confirmArchiveId) archiveMutation.mutate({ id: confirmArchiveId, archived: true });
+          setConfirmArchiveId(null);
         }}
       />
     </PageLayout>

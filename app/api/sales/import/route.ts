@@ -3,6 +3,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { parseEthiopianDate } from "@/lib/ethiopian-calendar";
 import { logAudit } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
+import { fetchRows } from "@/lib/fetch-rows";
 
 interface ImportRow {
   date: string;         // DD/MM/YYYY in Ethiopian calendar
@@ -32,20 +33,18 @@ export async function POST(request: Request) {
     const supabase = await createServiceClient();
 
     // Fetch all ceramics once keyed by product_code (upper-cased for case-insensitive match)
-    const { data: ceramics, error: ceramicsError } = await supabase
-      .from("vw_ceramics_inventory")
-      .select("id, product_code, price_per_unit");
-
-    if (ceramicsError) throw ceramicsError;
+    const { rows: ceramics } = await fetchRows(
+      supabase.from("vw_ceramics_inventory").select("id, product_code, price_per_unit").order("id"),
+    );
 
     const ceramicMap = new Map<string, string>(
-      (ceramics || []).map((c: { id: string; product_code: string }) => [
+      ceramics.map((c) => [
         c.product_code.toUpperCase(),
         c.id,
       ])
     );
     const priceMap = new Map<string, number>(
-      (ceramics || []).map((c: { id: string; price_per_unit: number | null }) => [
+      ceramics.map((c) => [
         c.id,
         c.price_per_unit ?? 0,
       ])

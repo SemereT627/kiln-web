@@ -28,7 +28,8 @@ import {
   Calendar,
   Shield,
   UserPlus,
-  Trash2,
+  UserX,
+  UserCheck,
   KeyRound,
   X,
 } from "lucide-react";
@@ -51,6 +52,7 @@ type UserRow = {
   email: string | null;
   role: Role;
   created_at: string;
+  deactivated_at: string | null;
 };
 
 const ROLE_OPTIONS: Role[] = ["admin", "seller", "viewer"];
@@ -60,7 +62,7 @@ export default function AdminUsersPage() {
   const currentUser = useUser();
   const [searchTerm, setSearchTerm] = useState("");
   const [addUserOpen, setAddUserOpen] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<UserRow | null>(null);
+  const [deactivateTarget, setDeactivateTarget] = useState<UserRow | null>(null);
   const [mfaResetTarget, setMfaResetTarget] = useState<UserRow | null>(null);
 
   const {
@@ -104,23 +106,22 @@ export default function AdminUsersPage() {
     },
   });
 
-  const deleteUserMutation = useMutation({
-    mutationFn: async (userId: string) => {
+  const setActiveMutation = useMutation({
+    mutationFn: async ({ userId, active }: { userId: string; active: boolean }) => {
       const res = await fetch("/api/admin/users", {
-        method: "DELETE",
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId }),
+        body: JSON.stringify({ userId, active }),
       });
       if (!res.ok) {
         const data = await res.json();
-        throw new Error(data.error || "Failed to delete user");
+        throw new Error(data.error || "Failed to update user");
       }
       return res.json();
     },
-    onSuccess: () => {
-      toast.success("User deleted");
+    onSuccess: (_, { active }) => {
+      toast.success(active ? "User reactivated" : "User deactivated");
       queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
-      setDeleteTarget(null);
     },
     onError: (err: any) => {
       toast.error(err.message);
@@ -207,13 +208,23 @@ export default function AdminUsersPage() {
             <KeyRound className="size-3 mr-2" />
             Reset 2FA
           </DropdownMenuItem>
-          <DropdownMenuItem
-            className="text-xs font-medium text-destructive focus:text-destructive"
-            onClick={() => setDeleteTarget(user)}
-          >
-            <Trash2 className="size-3 mr-2" />
-            Delete User
-          </DropdownMenuItem>
+          {user.deactivated_at ? (
+            <DropdownMenuItem
+              className="text-xs font-medium"
+              onClick={() => setActiveMutation.mutate({ userId: user.id, active: true })}
+            >
+              <UserCheck className="size-3 mr-2" />
+              Reactivate
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem
+              className="text-xs font-medium text-destructive focus:text-destructive"
+              onClick={() => setDeactivateTarget(user)}
+            >
+              <UserX className="size-3 mr-2" />
+              Deactivate
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     );
@@ -378,6 +389,11 @@ export default function AdminUsersPage() {
                                   YOU
                                 </Badge>
                               )}
+                              {user.deactivated_at && (
+                                <Badge variant="outline" className="h-4 px-1 text-[10px]">
+                                  Deactivated
+                                </Badge>
+                              )}
                             </span>
                             <span className="text-[10px] text-muted-foreground font-mono">
                               {user.id.slice(0, 8)}
@@ -427,13 +443,16 @@ export default function AdminUsersPage() {
       </div>
 
       <ConfirmDialog
-        open={!!deleteTarget}
-        onOpenChange={(open) => !open && setDeleteTarget(null)}
-        title="Delete this user?"
-        description={`${deleteTarget?.full_name ?? deleteTarget?.email ?? "This user"} will lose access immediately. This can't be undone.`}
-        confirmLabel="Delete User"
+        open={!!deactivateTarget}
+        onOpenChange={(open) => !open && setDeactivateTarget(null)}
+        title="Deactivate this user?"
+        description={`${deactivateTarget?.full_name ?? deactivateTarget?.email ?? "This user"} will lose access. Their sales and orders keep their name, and you can reactivate them later.`}
+        confirmLabel="Deactivate"
         destructive
-        onConfirm={() => deleteTarget && deleteUserMutation.mutate(deleteTarget.id)}
+        onConfirm={() =>
+          deactivateTarget &&
+          setActiveMutation.mutate({ userId: deactivateTarget.id, active: false })
+        }
       />
       <ConfirmDialog
         open={!!mfaResetTarget}
