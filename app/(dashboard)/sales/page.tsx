@@ -62,6 +62,8 @@ import {
 import { useUser } from "@/components/user-provider";
 import { PageHeader } from "@/components/page-header";
 import { PageLayout } from "@/components/page-layout";
+import { useLowPricePercent } from "@/hooks/use-settings";
+import { type QuantityUnit, belowCatalog, tileArea, toSquareMetres, wholeTiles } from "@/lib/tiles";
 
 interface CartLine {
   ceramicId: string;
@@ -72,6 +74,7 @@ interface CartLine {
   measurementUnit: string;
   quantity: number;
   priceAtSale: number;
+  catalogPrice: number | null;
   stock: number;
   error?: string;
 }
@@ -94,7 +97,8 @@ export default function SalesPage() {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [cartSheetOpen, setCartSheetOpen] = useState(false);
   const [dialogProduct, setDialogProduct] = useState<any>(null);
-  const [dialogAmount, setDialogAmount] = useState<number>(0);
+  const [dialogTyped, setDialogAmount] = useState<number>(0);
+  const [dialogMode, setDialogMode] = useState<QuantityUnit>("m2");
   const [status, setStatus] = useState<{
     type: "idle" | "success" | "error";
     message: string;
@@ -216,16 +220,23 @@ export default function SalesPage() {
   const dialogRemainingStock = dialogProduct
     ? dialogProduct.currentStock - dialogAlreadyInCart
     : 0;
+  // Tiles can be typed as pieces or boxes; the cart and the sale are in m².
+  const dialogArea = dialogUnit === "m²" ? tileArea(dialogProduct?.size) : null;
+  const dialogPerBox: number | null = dialogProduct?.piecesPerBox ?? null;
+  const dialogAmount = toSquareMetres(dialogTyped, dialogMode, dialogArea, dialogPerBox);
+  const dialogWhole = dialogMode === "m2" ? wholeTiles(dialogAmount, dialogArea) : null;
   const dialogExceedsStock = dialogAmount > dialogRemainingStock;
 
   const openProductDialog = (item: any) => {
     setDialogProduct(item);
     setDialogAmount(0);
+    setDialogMode("m2");
   };
 
   const closeProductDialog = () => {
     setDialogProduct(null);
     setDialogAmount(0);
+    setDialogMode("m2");
   };
 
   const adjustDialogAmount = (val: number) => {
@@ -258,6 +269,7 @@ export default function SalesPage() {
           measurementUnit: dialogProduct.measurementUnit || "m²",
           quantity: dialogAmount,
           priceAtSale: dialogProduct.pricePerUnit ?? 0,
+          catalogPrice: dialogProduct.pricePerUnit ?? null,
           stock: dialogProduct.currentStock,
         },
       ];
@@ -643,6 +655,8 @@ export default function SalesPage() {
                 <DialogDescription>
                   {dialogProduct.brand} &bull; {dialogProduct.size} &bull;
                   Stock: {formatNumber(dialogProduct.currentStock)} {dialogUnit}
+                  {dialogProduct.availableStock < dialogProduct.currentStock &&
+                    `, ${formatNumber(dialogProduct.currentStock - dialogProduct.availableStock)} held for waiting orders`}
                   {dialogAlreadyInCart > 0 &&
                     ` (${dialogAlreadyInCart} already in cart)`}
                 </DialogDescription>
@@ -650,8 +664,31 @@ export default function SalesPage() {
 
               <div className="flex flex-col items-center gap-4 py-2">
                 <Label className="text-sm font-bold text-center block">
-                  Quantity to Sell ({dialogUnit})
+                  Quantity to Sell ({dialogMode === "m2" ? dialogUnit : dialogMode})
                 </Label>
+                {dialogArea && (
+                  <div className="flex rounded-full bg-secondary p-0.75" role="group" aria-label="Quantity in">
+                    {(["m2", "pieces", "boxes"] as const)
+                      .filter((mode) => mode !== "boxes" || dialogPerBox)
+                      .map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          aria-pressed={dialogMode === mode}
+                          onClick={() => {
+                            setDialogMode(mode);
+                            setDialogAmount(0);
+                          }}
+                          className={cn(
+                            "rounded-full px-4 py-1.5 text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            dialogMode === mode ? "bg-card shadow-soft" : "text-muted-foreground",
+                          )}
+                        >
+                          {{ m2: "m²", pieces: "Pieces", boxes: "Boxes" }[mode]}
+                        </button>
+                      ))}
+                  </div>
+                )}
                 <div className="flex items-center justify-center gap-4">
                   <Button
                     variant="outline"
@@ -664,7 +701,7 @@ export default function SalesPage() {
                   <Input
                     type="number"
                     step="0.01"
-                    value={dialogAmount || ""}
+                    value={dialogTyped || ""}
                     onChange={(e) =>
                       setDialogAmount(parseFloat(e.target.value) || 0)
                     }
@@ -698,6 +735,15 @@ export default function SalesPage() {
                     </Button>
                   ))}
                 </div>
+
+                {dialogMode !== "m2" && dialogAmount > 0 && (
+                  <p className="text-sm text-muted-foreground">= {formatNumber(dialogAmount)} m²</p>
+                )}
+                {dialogWhole && (
+                  <Button variant="outline" size="sm" onClick={() => setDialogAmount(dialogWhole.m2)}>
+                    Use {dialogWhole.pieces} whole tiles = {formatNumber(dialogWhole.m2)} m²
+                  </Button>
+                )}
 
                 {dialogExceedsStock && (
                   <p className="text-xs text-destructive text-center font-medium">
@@ -825,6 +871,7 @@ function CartLineItem({
   onRemove: () => void;
 }) {
   const exceedsStock = line.quantity > line.stock;
+  const below = belowCatalog(line.priceAtSale, line.catalogPrice, useLowPricePercent());
 
   return (
     <div className="flex flex-col gap-3 rounded-xl border p-3 animate-in fade-in duration-200">
@@ -906,6 +953,11 @@ function CartLineItem({
         </div>
       </div>
 
+      {below && (
+        <p className="text-xs text-warning-foreground dark:text-warning -mt-1">
+          {below}% below the catalog price ({formatNumber(line.catalogPrice ?? 0)} ETB)
+        </p>
+      )}
       {exceedsStock && (
         <p className="text-[10px] text-destructive -mt-1">
           Exceeds stock ({formatNumber(line.stock)} {line.measurementUnit})

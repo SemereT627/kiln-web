@@ -3,10 +3,19 @@ import { z } from "zod";
 const syncOrderSchema = z
   .object({
     clientId: z.guid(),
-    items: z.array(z.object({ ceramicId: z.guid(), quantity: z.number().positive() })).min(1),
+    items: z
+      .array(
+        z.object({
+          ceramicId: z.guid(),
+          quantity: z.number().positive(),
+          agreedPrice: z.number().positive().nullish(),
+        }),
+      )
+      .min(1),
     paymentMethod: z.enum(["cash", "bank_transfer", "credit"]),
     bankAccount: z.string().nullish(),
     notes: z.string().nullish(),
+    goodsLeftAt: z.iso.datetime({ offset: true }).nullish(),
   })
   .refine((o) => o.paymentMethod !== "bank_transfer" || !!o.bankAccount?.trim());
 

@@ -184,6 +184,8 @@
       "colReceived": "Received",
       "colSoldPct": "Sold %",
       "subtotal": "Subtotal"
-    }
+    },
+    "free": "{amount} free",
+    "recount": "Count again"
   }
 }

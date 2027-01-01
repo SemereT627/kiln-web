@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
-import { requireAdmin } from "@/lib/auth";
+import { requireReviewer } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { parseBody } from "@/lib/validate";
 import { z } from "zod";
@@ -14,7 +14,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const admin = await requireAdmin(request);
+    const admin = await requireReviewer(request);
     if (!admin) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
@@ -33,7 +33,13 @@ export async function POST(
       .eq("id", id)
       .single();
     if (!before || before.status !== "pending") {
-      return NextResponse.json({ error: "Only pending orders can be rejected" }, { status: 400 });
+      return NextResponse.json({ error: "Only unchecked orders can be rejected" }, { status: 400 });
+    }
+    if (before.goods_left_at) {
+      return NextResponse.json(
+        { error: "The goods already left. Correct the order, or record that they came back." },
+        { status: 400 },
+      );
     }
 
     const { data, error } = await supabase
@@ -47,6 +53,7 @@ export async function POST(
       .eq("id", id)
       // Still pending at this moment, not only when it was read above.
       .eq("status", "pending")
+      .is("goods_left_at", null)
       .select()
       .maybeSingle();
     if (error) throw error;

@@ -32,7 +32,7 @@ export function useOrdersRealtime(enabled: boolean) {
         () => {
           queryClient.invalidateQueries({ queryKey: ["orders"] });
           toast.info("New order submitted", {
-            description: "A seller submitted an order awaiting your approval.",
+            description: "A seller sent an order to check.",
           });
         },
       )

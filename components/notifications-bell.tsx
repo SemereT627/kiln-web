@@ -27,6 +27,7 @@ interface PendingOrder {
   total: number;
   items: { id: string }[];
   createdAt: string;
+  goodsLeftAt: string | null;
 }
 
 const PAYMENT_ICON: Record<PaymentMethod, React.ElementType> = {
@@ -37,7 +38,7 @@ const PAYMENT_ICON: Record<PaymentMethod, React.ElementType> = {
 
 export function NotificationsBell({ className }: { className?: string }) {
   const user = useUser();
-  const enabled = user?.role === "admin";
+  const enabled = user?.role === "admin" || user?.role === "manager";
   useOrdersRealtime(enabled);
   const [open, setOpen] = useState(false);
   const [rejectingId, setRejectingId] = useState<string | null>(null);
@@ -77,7 +78,7 @@ export function NotificationsBell({ className }: { className?: string }) {
           size="icon"
           aria-label={
             total > 0
-              ? `Notifications, ${total} pending order${total !== 1 ? "s" : ""}`
+              ? `Notifications, ${total} unchecked order${total !== 1 ? "s" : ""}`
               : "Notifications"
           }
           className={cn("relative rounded-full", className)}
@@ -99,10 +100,10 @@ export function NotificationsBell({ className }: { className?: string }) {
         className="w-90 rounded-2xl p-0 overflow-hidden"
       >
         <div className="flex items-center justify-between px-4 py-3 border-b bg-muted/30">
-          <p className="font-semibold text-sm">Pending Orders</p>
+          <p className="font-semibold text-sm">Orders to check</p>
           {total > 0 && (
             <Badge variant="outline" className="text-[10px]">
-              {total} awaiting review
+              {total} not checked
             </Badge>
           )}
         </div>
@@ -110,7 +111,7 @@ export function NotificationsBell({ className }: { className?: string }) {
         <div className="max-h-96 overflow-y-auto p-2 flex flex-col gap-1.5">
           {orders.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-8">
-              No orders awaiting approval.
+              Every order is checked.
             </p>
           ) : (
             orders.map((order) => {
@@ -183,16 +184,18 @@ export function NotificationsBell({ className }: { className?: string }) {
                     </div>
                   ) : (
                     <div className="mt-2.5 flex gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="flex-1 h-8 text-destructive hover:text-destructive"
-                        onClick={() => setRejectingId(order.id)}
-                        disabled={approveMutation.isPending}
-                      >
-                        <X className="h-3.5 w-3.5 mr-1" />
-                        Reject
-                      </Button>
+                      {!order.goodsLeftAt && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="flex-1 h-8 text-destructive hover:text-destructive"
+                          onClick={() => setRejectingId(order.id)}
+                          disabled={approveMutation.isPending}
+                        >
+                          <X className="h-3.5 w-3.5 mr-1" />
+                          Reject
+                        </Button>
+                      )}
                       <Button
                         size="sm"
                         className="flex-1 h-8"
@@ -200,7 +203,7 @@ export function NotificationsBell({ className }: { className?: string }) {
                         disabled={approveMutation.isPending}
                       >
                         <Check className="h-3.5 w-3.5 mr-1" />
-                        Approve
+                        {order.goodsLeftAt ? "Mark as checked" : "Check, left today"}
                       </Button>
                     </div>
                   )}

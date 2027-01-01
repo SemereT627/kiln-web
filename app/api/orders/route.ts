@@ -5,6 +5,7 @@ import { logAudit } from "@/lib/audit";
 import { parseBody } from "@/lib/validate";
 import { z } from "zod";
 import { fetchRows } from "@/lib/fetch-rows";
+import { sanitizeSearchTerm } from "@/lib/postgrest";
 
 const createOrderSchema = z.object({
   items: z
@@ -12,6 +13,7 @@ const createOrderSchema = z.object({
       z.object({
         ceramicId: z.guid("ceramicId is required"),
         quantity: z.number().positive("quantity must be greater than 0"),
+        agreedPrice: z.number().positive("Price must be greater than 0").nullish(),
       }),
     )
     .min(1, "Order must have at least one item"),
@@ -19,6 +21,8 @@ const createOrderSchema = z.object({
   bankAccount: z.string().trim().nullable().optional(),
   notes: z.string().nullable().optional(),
   clientId: z.guid().nullable().optional(),
+  // When the goods left. Missing: they are still in the shop.
+  goodsLeftAt: z.iso.datetime({ offset: true }).nullish(),
 });
 
 function formatOrder(order: any) {
@@ -34,6 +38,7 @@ function formatOrder(order: any) {
       productCode: item.ceramic?.product_code,
       quantity: item.quantity,
       priceAtSale: item.price_at_sale,
+      catalogPrice: item.catalog_price,
       measurementUnit: item.ceramic?.ceramic_type?.measurement_unit || "m²",
       saleId: item.sale_id,
       returnedQuantity,
@@ -53,6 +58,7 @@ function formatOrder(order: any) {
     id: order.id,
     clientId: order.client_id,
     status: order.status,
+    goodsLeftAt: order.goods_left_at,
     paymentMethod: order.payment_method,
     bankAccount: order.bank_account,
     paymentStatus: order.payment_status,
@@ -109,12 +115,16 @@ export async function GET(request: Request) {
     // return / a still-pending return request, so admins can find them
     // without paging through every approved order.
     const returnsFilter = searchParams.get("returns");
+    // "waiting" | "left"
+    const goods = searchParams.get("goods");
+    const search = sanitizeSearchTerm(searchParams.get("search") || "");
+    const oldestFirst = searchParams.get("sort") === "oldest";
     const page = parseInt(searchParams.get("page") || "1");
     const limit = parseInt(searchParams.get("limit") || "20");
     const mineOnly = searchParams.get("mine") === "1";
 
     const supabase = await createServiceClient();
-    const isAdmin = user.role === "admin";
+    const seesAll = user.role === "admin" || user.role === "manager";
 
     // !inner embeds under their own alias act as an EXISTS filter on the
     // parent row without touching the full embeds formatOrder reads.
@@ -142,6 +152,10 @@ export async function GET(request: Request) {
     if (paymentStatus) {
       query = query.eq("payment_status", paymentStatus);
     }
+    if (goods === "left") query = query.not("goods_left_at", "is", null);
+    if (goods === "waiting") query = query.is("goods_left_at", null).neq("status", "rejected");
+    // search_text() in the database: seller, notes, product names and codes.
+    if (search) query = query.ilike("search_text", `%${search}%`);
     // Addis Ababa days, as in /api/sales.
     if (dateFrom) {
       query = query.gte("created_at", `${dateFrom}T00:00:00.000+03:00`);
@@ -149,12 +163,12 @@ export async function GET(request: Request) {
     if (dateTo) {
       query = query.lte("created_at", `${dateTo}T23:59:59.999+03:00`);
     }
-    if (mineOnly || !isAdmin) {
+    if (mineOnly || !seesAll) {
       query = query.eq("seller_id", user.id);
     }
 
     const { rows: data, count } = await fetchRows<any>(
-      query.order("created_at", { ascending: false }).order("id"),
+      query.order(oldestFirst && goods === "left" ? "goods_left_at" : "created_at", { ascending: oldestFirst }).order("id"),
       page,
       limit,
     );
@@ -202,6 +216,7 @@ export async function POST(request: Request) {
         p_notes: notes,
         p_client_id: clientId ?? null,
         p_items: items,
+        p_goods_left_at: parsed.data.goodsLeftAt ?? null,
       })
       .single<{ order_id: string; created: boolean }>();
     if (error?.code === "KL001") {
@@ -227,7 +242,9 @@ export async function POST(request: Request) {
         items: items.map((i) => ({
           ceramicId: i.ceramicId,
           quantity: i.quantity,
+          agreedPrice: i.agreedPrice ?? null,
         })),
+        goodsLeftAt: parsed.data.goodsLeftAt ?? null,
       },
     });
 

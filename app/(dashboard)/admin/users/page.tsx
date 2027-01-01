@@ -44,7 +44,7 @@ import { cn, formatDate } from "@/lib/utils";
 import { PageHeader } from "@/components/page-header";
 import { PageLayout } from "@/components/page-layout";
 
-type Role = "admin" | "seller" | "viewer";
+type Role = "admin" | "manager" | "seller" | "viewer";
 
 type UserRow = {
   id: string;
@@ -55,7 +55,7 @@ type UserRow = {
   deactivated_at: string | null;
 };
 
-const ROLE_OPTIONS: Role[] = ["admin", "seller", "viewer"];
+const ROLE_OPTIONS: Role[] = ["admin", "manager", "seller", "viewer"];
 
 export default function AdminUsersPage() {
   const queryClient = useQueryClient();

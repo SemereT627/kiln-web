@@ -669,6 +669,14 @@ function InventoryContent({ initialSearch }: { initialSearch: string }) {
                           <span className="text-[10px] text-muted-foreground/40 ml-0.5">
                             {unit}
                           </span>
+                          {item.availableStock < item.currentStock && (
+                            <p className="text-xs text-muted-foreground">
+                              {t("free", { amount: formatNumber(item.availableStock) })}
+                            </p>
+                          )}
+                          {item.recountSince && (
+                            <p className="text-xs text-warning-foreground dark:text-warning">{t("recount")}</p>
+                          )}
                         </TableCell>
                         {/* Status dot */}
                         <TableCell>

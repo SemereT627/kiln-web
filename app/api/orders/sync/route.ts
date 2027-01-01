@@ -25,6 +25,7 @@ export async function POST(request: Request) {
           p_notes: order.notes ?? null,
           p_client_id: order.clientId,
           p_items: order.items,
+          p_goods_left_at: order.goodsLeftAt ?? null,
         })
         .single<{ order_id: string; created: boolean }>(),
     (order, id) =>
@@ -37,6 +38,7 @@ export async function POST(request: Request) {
           paymentMethod: order.paymentMethod,
           bankAccount: order.paymentMethod === "bank_transfer" ? order.bankAccount : null,
           items: order.items,
+          goodsLeftAt: order.goodsLeftAt ?? null,
         },
       }),
   );

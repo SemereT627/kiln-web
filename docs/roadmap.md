@@ -1,6 +1,6 @@
 # Kiln roadmap
 
-**Status:** approved 2027-01-01, together with the look (fonts may still change). Phase 1 is live (database, web and phone) since 2027-01-01. The new look is live since the same day on web and phone. Still open there: 13 web pages are English only.
+**Status:** approved 2027-01-01, together with the look (fonts may still change). Phase 1 is live (database, web and phone) since 2027-01-01. The new look is live since the same day on web and phone. Still open there: 13 web pages are English only. Phase 2 is built and tested on the local copy (2027-01-01), not live yet.
 
 Covers `kiln-web` and `kiln-mobile`. Based on a code review, read-only checks of the live database, and the product discussion of 31 December 2026.
 

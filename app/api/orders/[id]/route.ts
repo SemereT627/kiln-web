@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
-import { requireAdmin, requireSeller } from "@/lib/auth";
+import { requireReviewer, requireSeller } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { parseBody } from "@/lib/validate";
 import { z } from "zod";
@@ -13,10 +13,13 @@ const updateOrderSchema = z.object({
     .array(
       z.object({
         id: z.guid(),
-        quantity: z.number().positive("quantity must be greater than 0"),
+        quantity: z.number().positive("quantity must be greater than 0").optional(),
+        priceAtSale: z.number().positive("Price must be greater than 0").optional(),
       }),
     )
     .optional(),
+  // Needed to change items once the goods left or the order was checked.
+  reason: z.string().trim().optional(),
 });
 
 const ORDER_SELECT = `
@@ -64,6 +67,7 @@ function formatOrder(order: any) {
       productCode: item.ceramic?.product_code,
       quantity: item.quantity,
       priceAtSale: item.price_at_sale,
+      catalogPrice: item.catalog_price,
       measurementUnit: item.ceramic?.ceramic_type?.measurement_unit || "m²",
       saleId: item.sale_id,
       returnedQuantity,
@@ -80,6 +84,7 @@ function formatOrder(order: any) {
     id: order.id,
     clientId: order.client_id,
     status: order.status,
+    goodsLeftAt: order.goods_left_at,
     paymentMethod: order.payment_method,
     bankAccount: order.bank_account,
     paymentStatus: order.payment_status,
@@ -139,10 +144,10 @@ export async function GET(
 
     const { id } = await params;
     const supabase = await createServiceClient();
-    const isAdmin = user.role === "admin";
+    const seesAll = user.role === "admin" || user.role === "manager";
 
     let query = supabase.from("orders").select(ORDER_SELECT).eq("id", id);
-    if (!isAdmin) {
+    if (!seesAll) {
       query = query.eq("seller_id", user.id);
     }
     const { data, error } = await query.single();
@@ -163,7 +168,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const admin = await requireAdmin(request);
+    const admin = await requireReviewer(request);
     if (!admin) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
@@ -182,22 +187,36 @@ export async function PATCH(
       .eq("id", id)
       .single();
     if (beforeError) throw beforeError;
-    if (before.status !== "pending") {
-      return NextResponse.json({ error: "Only pending orders can be edited" }, { status: 400 });
+
+    const { items, reason, ...changes } = body;
+    const open = before.status === "pending";
+    if (!open && Object.keys(changes).length > 0) {
+      return NextResponse.json({ error: "Only unchecked orders can be edited" }, { status: 400 });
+    }
+    if (items?.length && (before.goods_left_at || !open)) {
+      if (!reason) {
+        return NextResponse.json({ error: "Write a short reason for the correction" }, { status: 400 });
+      }
+      if (admin.role !== "admin" && before.seller_id === admin.id) {
+        return NextResponse.json({ error: "Someone else has to correct your own order" }, { status: 403 });
+      }
     }
 
-    const { items, ...changes } = body;
-    const { error } = await supabase.rpc("update_order", {
-      p_order_id: id,
-      p_changes: changes,
-      p_items: items ?? null,
-    });
+    const { error } = open
+      ? await supabase.rpc("update_order", { p_order_id: id, p_changes: changes, p_items: items ?? null })
+      : await supabase.rpc("correct_order", { p_order_id: id, p_items: items ?? [] });
     // Someone else can approve or reject it between the check above and here.
     if (error?.code === "KL002") {
-      return NextResponse.json({ error: "Only pending orders can be edited" }, { status: 400 });
+      return NextResponse.json({ error: "This order changed meanwhile. Refresh to see it." }, { status: 400 });
     }
     if (error?.code === "KL004") {
       return NextResponse.json({ error: "Order item not found" }, { status: 400 });
+    }
+    if (error?.code === "KL006") {
+      return NextResponse.json(
+        { error: "Some of these goods already came back, so the quantity can't be lower than that" },
+        { status: 400 },
+      );
     }
     if (error) throw error;
 
@@ -210,11 +229,11 @@ export async function PATCH(
 
     await logAudit({
       actor: admin,
-      action: "order.update",
+      action: reason ? "order.correct" : "order.update",
       targetTable: "orders",
       targetId: id,
       before: formatOrder(before),
-      after: formatOrder(after),
+      after: reason ? { ...formatOrder(after), reason } : formatOrder(after),
     });
 
     return NextResponse.json(formatOrder(after));

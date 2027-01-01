@@ -24,6 +24,7 @@ export function useNavGroups() {
   const user = useUser();
   const isLoading = useUserLoading();
   const isAdmin = user?.role === "admin";
+  const isReviewer = isAdmin || user?.role === "manager";
 
   const { data: pendingOrders } = useQuery({
     queryKey: ["orders", "pending", { page: 1 }],
@@ -32,7 +33,7 @@ export function useNavGroups() {
       if (!res.ok) throw new Error("Failed to fetch pending orders");
       return res.json();
     },
-    enabled: isAdmin,
+    enabled: isReviewer,
     refetchInterval: 60_000,
   });
   const { data: pendingReturnRequests } = useQuery({
@@ -42,7 +43,7 @@ export function useNavGroups() {
       if (!res.ok) throw new Error("Failed to fetch pending return requests");
       return res.json();
     },
-    enabled: isAdmin,
+    enabled: isReviewer,
     refetchInterval: 60_000,
   });
   // Combined "things awaiting your approval" count — return requests are
@@ -76,7 +77,7 @@ export function useNavGroups() {
     key: group.groupKey,
     label: tGroups(group.groupKey),
     items: group.items
-      .filter((item) => isAdmin || !item.adminOnly)
+      .filter((item) => (isAdmin || !item.adminOnly) && (isReviewer || !item.reviewerOnly))
       .map((item) => ({ ...item, badge: badges[item.href] })),
   })).filter((group) => group.items.length > 0);
 
@@ -90,6 +91,7 @@ export function useNavGroups() {
     },
     isActive: (href: string) => activeHref === href,
     isAdmin,
+    isReviewer,
     isLoading,
     title: (item: NavItem) => tItems(item.titleKey),
   };

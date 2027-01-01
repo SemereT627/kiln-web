@@ -23,7 +23,7 @@ import { Label } from "@/components/ui/label";
 import { Loader2, UserPlus, CheckCircle2, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type Role = "admin" | "seller" | "viewer";
+type Role = "admin" | "manager" | "seller" | "viewer";
 
 interface AddUserFormProps {
   open: boolean;
@@ -163,6 +163,7 @@ export function AddUserForm({ open, onOpenChange, onSuccess }: AddUserFormProps)
                   <SelectContent>
                     <SelectItem value="viewer">Viewer</SelectItem>
                     <SelectItem value="seller">Seller</SelectItem>
+                    <SelectItem value="manager">Manager</SelectItem>
                     <SelectItem value="admin">Admin</SelectItem>
                   </SelectContent>
                 </Select>

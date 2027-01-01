@@ -20,26 +20,74 @@ export function useOrderMutations() {
     mutationFn: async ({
       orderId,
       overrides,
+      ...rest
     }: {
       orderId: string;
       overrides?: { orderItemId: string; priceAtSale?: number; quantity?: number }[];
+      /** false: checked, but the goods are still in the shop. */
+      goodsLeft?: boolean;
+      /** An admin confirmed checking their own order. */
+      ownOrder?: boolean;
+      reason?: string;
     }) => {
       const res = await fetch(`/api/orders/${orderId}/approve`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ overrides: overrides ?? [] }),
+        body: JSON.stringify({ overrides: overrides ?? [], ...rest }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to approve order");
+      if (!res.ok) throw new Error(json.error || "Failed to check order");
       return json;
     },
     onSuccess: () => {
-      toast.success("Order approved — stock deducted and sale recorded.");
+      toast.success("Order checked.");
       invalidateAfterMutation();
     },
     onError: (error: any) => {
-      toast.error(error.message || "Failed to approve order");
+      toast.error(error.message || "Failed to check order");
     },
+  });
+
+  const goodsLeftMutation = useMutation({
+    mutationFn: async ({ orderId, leftAt }: { orderId: string; leftAt: string | null }) => {
+      const res = await fetch(`/api/orders/${orderId}/left`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ leftAt }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to record that the goods left");
+    },
+    onSuccess: () => {
+      toast.success("Goods left. The sale is recorded.");
+      invalidateAfterMutation();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const correctMutation = useMutation({
+    mutationFn: async ({
+      orderId,
+      items,
+      reason,
+    }: {
+      orderId: string;
+      items: { id: string; priceAtSale?: number; quantity?: number }[];
+      reason: string;
+    }) => {
+      const res = await fetch(`/api/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items, reason }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to correct order");
+    },
+    onSuccess: () => {
+      toast.success("Order corrected.");
+      invalidateAfterMutation();
+    },
+    onError: (error: Error) => toast.error(error.message),
   });
 
   const rejectMutation = useMutation({
@@ -176,6 +224,8 @@ export function useOrderMutations() {
 
   return {
     approveMutation,
+    goodsLeftMutation,
+    correctMutation,
     rejectMutation,
     paymentStatusMutation,
     returnMutation,

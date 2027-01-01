@@ -103,7 +103,18 @@ export async function requireAdmin(request?: Request): Promise<User | null> {
   return role === "admin" ? user : null;
 }
 
-/** Sales-recording routes: admins and sales reps (mobile app + web).
+/** Checking, correcting and rejecting orders, and recording returns: admins and
+ * managers, always with two-step sign-in. */
+export async function requireReviewer(
+  request?: Request,
+): Promise<(User & { role: string }) | null> {
+  const identity = await getRequestIdentity(request);
+  if (identity?.aal !== "aal2") return null;
+  const role = await getRole(identity.user.id);
+  return role === "admin" || role === "manager" ? { ...identity.user, role } : null;
+}
+
+/** Sales-recording routes: admins, managers and sales reps (mobile app + web).
  * The resolved role is attached to the returned user (as `.role`) so
  * callers that need it — e.g. to tell an admin's view of orders from a
  * seller's — don't have to re-query user_profiles themselves. */
@@ -116,7 +127,7 @@ export async function requireSeller(
     return null;
   }
   const role = await getRole(user.id);
-  if (role !== "admin" && role !== "seller") {
+  if (role !== "admin" && role !== "manager" && role !== "seller") {
     console.error("requireSeller: wrong role", user.id, role);
     return null;
   }
