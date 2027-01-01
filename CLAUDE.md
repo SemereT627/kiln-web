@@ -92,7 +92,7 @@ Three components in `components/` used across all pages — always prefer these 
 
 ### Look
 
-Approved mockup: `docs/mockups/new-look.html`. Colours are tokens in `app/globals.css`, light and dark: `bg-ink` (near-black) for the one main button, `primary` (blue) for links and selected things. Inter everywhere.
+Approved mockup: `docs/mockups/new-look.html`. Colours are tokens in `app/globals.css`, light and dark: `bg-ink` (near-black) for the one main button, `primary` (blue) for links and selected things. Figtree everywhere, Noto Sans Ethiopic for Amharic.
 
 - `components/page-layout.tsx`: page frame, title and filters on top, table below; `columns` for pages with a side column. `FilterBar` holds filters
 - `components/page-header.tsx`: title, description, `actions`
