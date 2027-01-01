@@ -84,7 +84,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="grid gap-4 rounded-[20px] bg-card p-5 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:gap-8">
+    <section className="grid gap-4 rounded-2xl bg-card shadow-soft p-5 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:gap-8">
       <div>
         <div className="flex items-center gap-2">
           <Icon className="size-4 text-muted-foreground" />
@@ -220,18 +220,18 @@ export default function ProfilePage() {
 
   return (
     <PageLayout
+      columns
       aside={
         <>
         <PageHeader
-          card
           title="Profile"
           description="Your account, password, sign-in security and sessions."
         />
-        <div className="flex flex-wrap items-center gap-4 rounded-[20px] bg-card p-5">
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary text-lg font-semibold text-primary-foreground">
+        <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-card shadow-soft p-5">
+          <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-[#143c43] text-lg font-semibold text-[#d3f29a]">
             {initials}
           </div>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-40">
             <p className="truncate text-lg font-semibold">{profile.full_name || "Unnamed"}</p>
             <p className="truncate text-sm text-muted-foreground">{user.email}</p>
           </div>

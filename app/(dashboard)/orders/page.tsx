@@ -65,7 +65,7 @@ import { useOrdersRealtime } from "@/hooks/use-orders-realtime";
 import { useOrderMutations } from "@/hooks/use-order-mutations";
 import { useUser } from "@/components/user-provider";
 import { PageHeader } from "@/components/page-header";
-import { AsideCard, PageLayout } from "@/components/page-layout";
+import { FilterBar, PageLayout } from "@/components/page-layout";
 
 type OrderStatus = "pending" | "approved" | "rejected";
 type FilterMode = OrderStatus | "unpaid_credit";
@@ -512,7 +512,7 @@ export default function OrdersPage() {
 
   if (userProfile && !isAdmin) {
     return (
-      <div className="flex h-full items-center justify-center animate-in fade-in duration-500">
+      <div className="flex h-full items-center justify-center">
         <EmptyState
           icon={ShieldAlert}
           variant="warning"
@@ -533,16 +533,15 @@ export default function OrdersPage() {
       aside={
         <>
         <PageHeader
-          card
-          title="Order Approvals"
-          description={<>Review orders submitted by sellers before stock is deducted and a sale is recorded.</>}
-        >
-          {/* Outstanding credit — jumps to the Unpaid Credit tab */}
+          title="Orders"
+          description={"Check price, quantity and payment on every order the sellers send."}
+          // Outstanding credit: jumps to the Unpaid Credit tab.
+          actions={
           <button
             type="button"
             onClick={() => changeFilterMode("unpaid_credit")}
             aria-label={`Outstanding credit: ${formatETB(outstandingTotal)} across ${outstandingOrders.length} unpaid orders. Show unpaid credit orders`}
-            className="flex shrink-0 items-center gap-3 rounded-xl border border-warning/30 bg-warning/5 px-3 py-2 text-left transition-colors outline-none hover:bg-warning/10 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="flex shrink-0 items-center gap-3 rounded-2xl bg-card py-2 pr-4 pl-2 shadow-soft text-left transition-colors outline-none hover:bg-warning/10 focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-warning/15">
               <Wallet className="size-4 text-warning-foreground dark:text-warning" />
@@ -560,10 +559,10 @@ export default function OrdersPage() {
               </p>
             </div>
           </button>
-        </PageHeader>
-        <AsideCard>
-          <div className="flex flex-col gap-3">
-            <div className="grid gap-1 rounded-2xl bg-muted p-1">
+          }
+        />
+        <FilterBar>
+            <div className="no-scrollbar flex max-w-full overflow-x-auto rounded-full bg-secondary p-0.75">
               {STATUS_TABS.map((tab) => {
                 const active = filterMode === tab.value;
                 const count = tabCounts?.[tab.value];
@@ -572,9 +571,9 @@ export default function OrdersPage() {
                     key={tab.value}
                     onClick={() => changeFilterMode(tab.value)}
                     className={cn(
-                      "flex w-full items-center justify-between gap-1.5 rounded-xl px-3.5 py-2 text-left text-sm font-medium transition-colors",
+                      "flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                       active
-                        ? "bg-ink text-ink-foreground"
+                        ? "bg-card text-foreground shadow-soft"
                         : "text-muted-foreground hover:text-foreground",
                     )}
                   >
@@ -582,9 +581,9 @@ export default function OrdersPage() {
                     {count !== undefined && (
                       <span
                         className={cn(
-                          "rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums",
+                          "rounded-full px-1.5 py-0.5 text-[11px] leading-none font-semibold",
                           active
-                            ? "bg-ink-foreground/15 text-ink-foreground"
+                            ? "bg-ink text-ink-foreground"
                             : "bg-card text-muted-foreground",
                         )}
                       >
@@ -596,7 +595,7 @@ export default function OrdersPage() {
               })}
             </div>
 
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2.5 md:ml-auto">
               <Select
                 value={returnsFilter}
                 onValueChange={(v) => changeReturnsFilter(v as ReturnsFilter)}
@@ -604,7 +603,7 @@ export default function OrdersPage() {
                 <SelectTrigger
                   aria-label="Filter by returns"
                   className={cn(
-                    "h-9 w-full gap-2 rounded-full border-transparent bg-muted dark:bg-muted",
+                    "gap-2",
                     returnsFilter !== "all" && "text-foreground",
                   )}
                 >
@@ -621,42 +620,40 @@ export default function OrdersPage() {
               </Select>
 
               <DateRangePicker
-                className="w-full"
                 from={dateFrom}
                 to={dateTo}
                 onChange={changeDateRange}
               />
             </div>
-          </div>
-        </AsideCard>
+        </FilterBar>
         </>
       }
     >
 
 
       <div className="flex flex-col min-h-0 gap-3">
-        <div className="min-h-0 flex flex-col overflow-hidden rounded-[20px] bg-card">
+        <div className="min-h-0 flex flex-col overflow-hidden rounded-2xl bg-card shadow-soft">
           <div className="flex-1 flex flex-col overflow-hidden">
             <div className="flex-1 flex flex-col overflow-auto">
               <Table className="min-w-175">
-                <TableHeader className="border-b">
+                <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className="pl-4 sticky top-0 z-10 bg-card">
+                    <TableHead className="pl-4 sticky top-0 z-10 bg-muted">
                       Seller
                     </TableHead>
-                    <TableHead className="sticky top-0 z-10 bg-card">
+                    <TableHead className="sticky top-0 z-10 bg-muted">
                       Items
                     </TableHead>
-                    <TableHead className="sticky top-0 z-10 bg-card">
+                    <TableHead className="sticky top-0 z-10 bg-muted">
                       Payment
                     </TableHead>
-                    <TableHead className="sticky top-0 z-10 bg-card">
+                    <TableHead className="sticky top-0 z-10 bg-muted">
                       Date
                     </TableHead>
-                    <TableHead className="text-right sticky top-0 z-10 bg-card">
+                    <TableHead className="text-right sticky top-0 z-10 bg-muted">
                       Amount
                     </TableHead>
-                    <TableHead className="sticky top-0 z-10 bg-card">
+                    <TableHead className="sticky top-0 z-10 bg-muted">
                       Status
                     </TableHead>
                   </TableRow>

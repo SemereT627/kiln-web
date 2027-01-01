@@ -1,32 +1,22 @@
 "use client";
 
-import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ArrowUpRight, ChevronDown, PieChart } from "lucide-react";
 import { formatNumber } from "@/lib/utils";
-import { DashCard } from "@/components/dashboard/chart-card";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { CardLink, DashCard } from "@/components/dashboard/chart-card";
 
 const UP_BLOCKS = 6;
 const DOWN_BLOCKS = 8;
 
 /**
  * Sold vs in-stock per tile size as columns of blocks: sold stacks up from
- * the axis (terracotta), stock hangs below it (navy). Block counts are
+ * the axis (blue), stock hangs below it (grey). Block counts are
  * scaled to the largest size on each side.
  */
 export function SellThroughCard({
   sizes,
-  isAdmin,
   className,
 }: {
   sizes: { name: string; sold: number; stock: number }[];
-  isAdmin: boolean;
   className?: string;
 }) {
   const t = useTranslations("Dashboard.sellThrough");
@@ -42,53 +32,24 @@ export function SellThroughCard({
   return (
     <DashCard
       className={className}
-      icon={PieChart}
       title={t("title")}
       subtitle={t("subtitle")}
-      action={
-        <DropdownMenu>
-          <DropdownMenuTrigger className="flex h-7 shrink-0 items-center gap-1 rounded-full border border-ink px-3 text-xs font-medium text-ink outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-            {t("report")}
-            <ChevronDown className="size-3.5" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem asChild>
-              <Link href="/inventory">{t("inventory")}</Link>
-            </DropdownMenuItem>
-            {isAdmin && (
-              <DropdownMenuItem asChild>
-                <Link href="/analytics">{t("analytics")}</Link>
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      }
+      action={<CardLink href="/inventory">{t("inventory")}</CardLink>}
       contentClassName="flex gap-4"
     >
       <div className="flex w-36 shrink-0 flex-col justify-between">
         <div className="pt-8">
-          <p className="flex items-center gap-2">
-            <span className="text-[40px] font-semibold leading-none tracking-tight tabular-nums">
-              {Math.round(rate)}%
-            </span>
-            <Link
-              href="/inventory"
-              aria-label={t("inventory")}
-              className="flex size-5 items-center justify-center rounded-full border border-foreground/70"
-            >
-              <ArrowUpRight className="size-3" />
-            </Link>
-          </p>
+          <p className="text-[32px] leading-none font-semibold tracking-[-0.03em]">{Math.round(rate)}%</p>
           <p className="mt-2 text-sm font-medium">{t("rateLabel")}</p>
           <p className="mt-0.5 text-xs text-muted-foreground">{t("allTime")}</p>
         </div>
         <div className="space-y-1 text-xs">
           <p className="flex items-center gap-1.5">
-            <span className="size-2 rounded-[2px] bg-primary" />
+            <span className="size-2 rounded-[2px] bg-chart-1" />
             {t("sold")}
           </p>
           <p className="flex items-center gap-1.5">
-            <span className="size-2 rounded-[2px] bg-ink" />
+            <span className="size-2 rounded-[2px] bg-foreground/70" />
             {t("inStock")}
           </p>
         </div>
@@ -119,7 +80,7 @@ export function SellThroughCard({
                     {Array.from({ length: up }, (_, i) => (
                       <span
                         key={i}
-                        className="bg-hatch h-[11px] w-full shrink-0 rounded-[3px] bg-primary text-white/15"
+                        className="bg-hatch h-[11px] w-full shrink-0 rounded-[3px] bg-chart-1 text-white/15"
                         style={{ opacity: 1 - (i / UP_BLOCKS) * 0.55 }}
                       />
                     ))}
@@ -129,7 +90,7 @@ export function SellThroughCard({
                     {Array.from({ length: down }, (_, i) => (
                       <span
                         key={i}
-                        className="bg-hatch h-[11px] w-full shrink-0 rounded-[3px] bg-ink text-white/15"
+                        className="bg-hatch h-[11px] w-full shrink-0 rounded-[3px] bg-foreground/70 text-white/15"
                         style={{ opacity: 1 - (i / DOWN_BLOCKS) * 0.65 }}
                       />
                     ))}

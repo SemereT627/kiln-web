@@ -37,12 +37,12 @@ import { DateRangePicker } from "@/components/date-range-picker";
 import { AlertCircle, Calendar, Filter, Search, User, X } from "lucide-react";
 import { cn, formatDateTime } from "@/lib/utils";
 import { PageHeader } from "@/components/page-header";
-import { AsideCard, PageLayout } from "@/components/page-layout";
+import { FilterBar, PageLayout } from "@/components/page-layout";
 
 const TARGET_TABLES = [
   { value: "brands", label: "Brands" },
   { value: "ceramics", label: "Ceramics" },
-  { value: "ceramic_types", label: "Ceramic Types" },
+  { value: "ceramic_types", label: "Tile types" },
   { value: "finishes", label: "Finishes" },
   { value: "orders", label: "Orders" },
   { value: "return_requests", label: "Return Requests" },
@@ -188,7 +188,7 @@ export default function AuditLogsPage() {
 
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center h-full gap-4 text-center animate-in fade-in duration-500">
+      <div className="flex flex-col items-center justify-center h-full gap-4 text-center">
         <AlertCircle className="size-12 text-destructive opacity-50" />
         <div>
           <h2 className="text-xl font-bold">Failed to load audit logs</h2>
@@ -203,17 +203,15 @@ export default function AuditLogsPage() {
       aside={
         <>
         <PageHeader
-          card
-          title="Audit Logs"
+          title="Activity log"
           description={<>Who did what, and the before/after diff, across the system.</>}
         />
-        <AsideCard>
-          <div className="flex flex-col gap-3">
-            <div className="relative">
+        <FilterBar>
+            <div className="relative min-w-44 flex-1">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Search logs"
-                className="pl-8 h-9 rounded-full border-transparent bg-muted dark:bg-muted"
+                className="pl-8 h-9"
                 value={searchTerm}
                 onChange={(e) => {
                   setSearchTerm(e.target.value);
@@ -235,7 +233,6 @@ export default function AuditLogsPage() {
               )}
             </div>
 
-            {/* Filters and date range share the second row */}
             <div className="flex gap-3">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -292,33 +289,32 @@ export default function AuditLogsPage() {
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <DateRangePicker className="min-w-0 flex-1" from={dateFrom} to={dateTo} onChange={changeDateRange} />
+            <DateRangePicker from={dateFrom} to={dateTo} onChange={changeDateRange} />
             </div>
-          </div>
-        </AsideCard>
+        </FilterBar>
         </>
       }
     >
 
-      <div className="min-h-0 flex flex-col overflow-hidden rounded-[20px] bg-card">
+      <div className="min-h-0 flex flex-col overflow-hidden rounded-2xl bg-card shadow-soft">
         <div className="flex-1 flex flex-col overflow-hidden">
           <div className="flex-1 flex flex-col overflow-auto">
             <Table className="min-w-175">
-              <TableHeader className="border-b">
+              <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="sticky top-0 z-10 bg-card pl-4">
+                  <TableHead className="sticky top-0 z-10 bg-muted pl-4">
                     When
                   </TableHead>
-                  <TableHead className="sticky top-0 z-10 bg-card">
+                  <TableHead className="sticky top-0 z-10 bg-muted">
                     Actor
                   </TableHead>
-                  <TableHead className="sticky top-0 z-10 bg-card">
+                  <TableHead className="sticky top-0 z-10 bg-muted">
                     Action
                   </TableHead>
-                  <TableHead className="sticky top-0 z-10 bg-card">
+                  <TableHead className="sticky top-0 z-10 bg-muted">
                     Target
                   </TableHead>
-                  <TableHead className="sticky top-0 z-10 bg-card">
+                  <TableHead className="sticky top-0 z-10 bg-muted">
                     Diff
                   </TableHead>
                 </TableRow>

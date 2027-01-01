@@ -176,9 +176,10 @@ export default function ProductDetailPage({
 
   return (
     <PageLayout
+      columns
       aside={
         <>
-        <div className="space-y-3 rounded-[20px] bg-card p-5">
+        <div className="space-y-3 rounded-2xl bg-card shadow-soft p-5">
           <BackLink />
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
@@ -392,7 +393,7 @@ export default function ProductDetailPage({
                   className={cn(
                     "flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
                     active
-                      ? "bg-ink text-ink-foreground"
+                      ? "bg-card text-foreground shadow-soft"
                       : "text-muted-foreground hover:text-foreground",
                   )}
                 >
@@ -469,7 +470,7 @@ function BackLink() {
       className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
     >
       <ArrowLeft className="size-4" />
-      Inventory
+      Products
     </Link>
   );
 }
@@ -551,7 +552,7 @@ function MovementsTable({
               </TableCell>
               <TableCell>
                 <Badge
-                  variant={e.entryType === "Restock" ? "default" : "secondary"}
+                  variant={e.entryType === "Restock" ? "outline" : "secondary"}
                   className="text-[10px]"
                 >
                   {e.entryType}

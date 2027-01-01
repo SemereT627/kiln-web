@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Table,
   TableBody,
@@ -59,7 +59,7 @@ import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { PageHeader } from "@/components/page-header";
 import { StockBreakdownDialog } from "@/components/inventory/stock-breakdown-dialog";
-import { AsideCard, PageLayout } from "@/components/page-layout";
+import { FilterBar, PageLayout } from "@/components/page-layout";
 import {
   Select,
   SelectContent,
@@ -68,14 +68,20 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
+/** `?search=` comes from the sidebar's search box; a new one starts the page afresh. */
 export default function InventoryPage() {
+  const search = useSearchParams().get("search") ?? "";
+  return <InventoryContent key={search} initialSearch={search} />;
+}
+
+function InventoryContent({ initialSearch }: { initialSearch: string }) {
   const t = useTranslations("Inventory");
   const router = useRouter();
   const userProfile = useUser();
   const isAdmin = userProfile?.role === "admin";
 
   const queryClient = useQueryClient();
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchTerm, setSearchTerm] = useState(initialSearch);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<any>(null);
   const [confirmArchiveId, setConfirmArchiveId] = useState<string | null>(null);
@@ -256,32 +262,18 @@ export default function InventoryPage() {
       aside={
         <>
         <PageHeader
-          card
           title={t("title")}
           description={t("subtitle")}
           actions={
             <>
-              <Button variant="outline" size="sm" aria-label={t("export")}>
-                <Download className="h-4 w-4" />
-                <span className="hidden sm:inline">{t("export")}</span>
-              </Button>
-              {isAdmin && (
-                <Button size="sm" onClick={handleAdd}>
-                  <Plus className="h-4 w-4" />
-                  {t("addProduct")}
-                </Button>
-              )}
-            </>
-          }
-        >
           {(isLoading || byType.length > 0) && (
             <button
               type="button"
               disabled={isLoading}
               onClick={() => setIsStockDrawerOpen(true)}
-              className="flex w-full items-center gap-3 rounded-2xl bg-muted px-3 py-2.5 text-left outline-none transition-colors hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50"
+              className="flex items-center gap-3 rounded-2xl bg-card py-2 pr-3 pl-2 shadow-soft text-left outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50"
             >
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-ink text-ink-foreground">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-[9px] bg-accent text-accent-foreground">
                 <Layers className="size-4" />
               </span>
               <span className="min-w-0 flex-1">
@@ -295,14 +287,25 @@ export default function InventoryPage() {
               <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
             </button>
           )}
-        </PageHeader>
-        <AsideCard>
-          <div className="flex flex-col gap-3">
-            <div className="relative">
+              <Button variant="outline" size="sm" aria-label={t("export")}>
+                <Download className="h-4 w-4" />
+                <span className="hidden sm:inline">{t("export")}</span>
+              </Button>
+              {isAdmin && (
+                <Button size="sm" onClick={handleAdd}>
+                  <Plus className="h-4 w-4" />
+                  {t("addProduct")}
+                </Button>
+              )}
+            </>
+          }
+        />
+        <FilterBar>
+            <div className="relative min-w-44 flex-1">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder={t("searchPlaceholder")}
-                className="pl-8 h-9 rounded-full border-transparent bg-muted dark:bg-muted"
+                className="pl-8 h-9"
                 value={searchTerm}
                 onChange={(e) => {
                   setSearchTerm(e.target.value);
@@ -324,7 +327,7 @@ export default function InventoryPage() {
               )}
             </div>
 
-            <div className="grid gap-2">
+            <div className="flex flex-wrap gap-2.5">
               {[
                 {
                   label: t("filterBrand"),
@@ -364,7 +367,7 @@ export default function InventoryPage() {
                   <SelectTrigger
                     aria-label={fl.label}
                     className={cn(
-                      "h-9 w-full rounded-full border-transparent bg-muted dark:bg-muted",
+                      "max-w-56",
                       fl.value !== "all" && "text-primary",
                     )}
                   >
@@ -439,21 +442,20 @@ export default function InventoryPage() {
                 {getSortIcon(sortConfig.key)}
               </Button>
             </div>
-          </div>
-        </AsideCard>
+        </FilterBar>
         </>
       }
     >
 
 
-      <div className="min-h-0 flex flex-col overflow-hidden rounded-[20px] bg-card">
+      <div className="min-h-0 flex flex-col overflow-hidden rounded-2xl bg-card shadow-soft">
         <div className="flex-1 flex flex-col overflow-hidden">
           <div className="flex flex-col overflow-auto">
             <Table className="min-w-200">
-              <TableHeader className="border-b">
+              <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead
-                    className="pl-4 sticky top-0 z-10 bg-card cursor-pointer hover:text-foreground transition-colors"
+                    className="pl-4 sticky top-0 z-10 bg-muted cursor-pointer hover:text-foreground transition-colors"
                     onClick={() => handleSort("name")}
                   >
                     <div className="flex items-center gap-1">
@@ -461,7 +463,7 @@ export default function InventoryPage() {
                     </div>
                   </TableHead>
                   <TableHead
-                    className="sticky top-0 z-10 bg-card cursor-pointer hover:text-foreground transition-colors"
+                    className="sticky top-0 z-10 bg-muted cursor-pointer hover:text-foreground transition-colors"
                     onClick={() => handleSort("brand_name")}
                   >
                     <div className="flex items-center gap-1">
@@ -469,7 +471,7 @@ export default function InventoryPage() {
                     </div>
                   </TableHead>
                   <TableHead
-                    className="sticky top-0 z-10 bg-card cursor-pointer hover:text-foreground transition-colors"
+                    className="sticky top-0 z-10 bg-muted cursor-pointer hover:text-foreground transition-colors"
                     onClick={() => handleSort("size")}
                   >
                     <div className="flex items-center gap-1">
@@ -477,7 +479,7 @@ export default function InventoryPage() {
                     </div>
                   </TableHead>
                   <TableHead
-                    className="sticky top-0 z-10 bg-card cursor-pointer hover:text-foreground transition-colors"
+                    className="sticky top-0 z-10 bg-muted cursor-pointer hover:text-foreground transition-colors"
                     onClick={() => handleSort("finish_name")}
                   >
                     <div className="flex items-center gap-1">
@@ -485,7 +487,7 @@ export default function InventoryPage() {
                     </div>
                   </TableHead>
                   <TableHead
-                    className="text-right sticky top-0 z-10 bg-card cursor-pointer hover:text-foreground transition-colors"
+                    className="text-right sticky top-0 z-10 bg-muted cursor-pointer hover:text-foreground transition-colors"
                     onClick={() => handleSort("initial_stock")}
                   >
                     <div className="flex items-center justify-end gap-1">
@@ -493,7 +495,7 @@ export default function InventoryPage() {
                     </div>
                   </TableHead>
                   <TableHead
-                    className="text-right sticky top-0 z-10 bg-card cursor-pointer hover:text-foreground transition-colors"
+                    className="text-right sticky top-0 z-10 bg-muted cursor-pointer hover:text-foreground transition-colors"
                     onClick={() => handleSort("sold_stock")}
                   >
                     <div className="flex items-center justify-end gap-1">
@@ -501,18 +503,18 @@ export default function InventoryPage() {
                     </div>
                   </TableHead>
                   <TableHead
-                    className="text-right sticky top-0 z-10 bg-card cursor-pointer hover:text-foreground transition-colors"
+                    className="text-right sticky top-0 z-10 bg-muted cursor-pointer hover:text-foreground transition-colors"
                     onClick={() => handleSort("current_stock")}
                   >
                     <div className="flex items-center justify-end gap-1">
                       {t("columns.stock")} {getSortIcon("current_stock")}
                     </div>
                   </TableHead>
-                  <TableHead className="sticky top-0 z-10 bg-card">
+                  <TableHead className="sticky top-0 z-10 bg-muted">
                     {t("columns.status")}
                   </TableHead>
                   {isAdmin && (
-                    <TableHead className="sticky top-0 right-0 z-20 w-12 bg-card text-center">
+                    <TableHead className="sticky top-0 right-0 z-20 w-12 bg-muted text-center">
                       {t("actions")}
                     </TableHead>
                   )}

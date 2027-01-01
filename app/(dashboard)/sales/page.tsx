@@ -181,7 +181,7 @@ export default function SalesPage() {
 
   if (userProfile && !isAdmin) {
     return (
-      <div className="flex h-full items-center justify-center animate-in fade-in duration-500">
+      <div className="flex h-full items-center justify-center">
         <EmptyState
           icon={ShieldAlert}
           variant="warning"
@@ -311,19 +311,19 @@ export default function SalesPage() {
 
   return (
     <PageLayout
+      columns
       className="xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]"
       aside={
         <>
         <PageHeader
-          card
-          title="New Sale"
+          title="New sale"
           description={<>Select products to add them to the transaction.</>}
         />
         {cart.length > 0 && (
-          <div className="hidden xl:flex flex-col min-h-0 rounded-[20px] bg-card p-5 animate-in fade-in duration-300">
+          <div className="hidden xl:flex flex-col min-h-0 rounded-2xl bg-card shadow-soft p-5">
             <div className="flex items-center justify-between border-b border-dashed pb-3 shrink-0">
               <span className="flex items-center gap-2.5 text-base font-semibold">
-                <span className="flex size-8 items-center justify-center rounded-full bg-ink">
+                <span className="flex size-8 items-center justify-center rounded-lg bg-ink">
                   <ShoppingCart className="h-4 w-4 text-ink-foreground" />
                 </span>
                 Transaction
@@ -348,6 +348,11 @@ export default function SalesPage() {
             </div>
           </div>
         )}
+        {cart.length === 0 && (
+          <div className="hidden rounded-2xl border border-dashed border-input p-5 text-center text-sm text-muted-foreground xl:block">
+            No products yet. Click a product in the list to add it.
+          </div>
+        )}
         </>
       }
     >
@@ -362,7 +367,7 @@ export default function SalesPage() {
         >
           <div
             className={cn(
-              "min-h-0 flex flex-col rounded-[20px] bg-card overflow-hidden transition-opacity duration-200",
+              "min-h-0 flex flex-col rounded-2xl bg-card shadow-soft overflow-hidden transition-opacity duration-200",
               isFetching && !isLoading && "opacity-50 pointer-events-none",
             )}
           >
@@ -372,7 +377,7 @@ export default function SalesPage() {
                   <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
                     placeholder="Search by name, ID, or brand..."
-                    className="pl-8 h-9 rounded-full border-transparent bg-muted dark:bg-muted"
+                    className="pl-8 h-9"
                     value={searchTerm}
                     onChange={(e) => {
                       setSearchTerm(e.target.value);
@@ -411,16 +416,16 @@ export default function SalesPage() {
               <Table containerClassName="flex-1 min-h-0 overflow-auto">
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className="sticky top-0 z-10 bg-card pl-4">
+                    <TableHead className="sticky top-0 z-10 bg-muted pl-4">
                       Product
                     </TableHead>
-                    <TableHead className="sticky top-0 z-10 bg-card">
+                    <TableHead className="sticky top-0 z-10 bg-muted">
                       Brand · Size
                     </TableHead>
-                    <TableHead className="sticky top-0 z-10 bg-card text-right">
+                    <TableHead className="sticky top-0 z-10 bg-muted text-right">
                       Stock
                     </TableHead>
-                    <TableHead className="sticky top-0 z-10 bg-card text-right pr-4">
+                    <TableHead className="sticky top-0 z-10 bg-muted text-right pr-4">
                       Price
                     </TableHead>
                   </TableRow>

@@ -4,30 +4,18 @@ import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useUser, useUserLoading } from "@/components/user-provider";
-import {
-  type NavItem,
-  type NavGroupKey,
-  overviewItems,
-  analyticsItem,
-  catalogItems,
-  salesItems,
-  orderApprovalsItem,
-  adminItems,
-  findNavTrail,
-} from "@/components/nav-config";
+import { type NavItem, type NavGroupKey, NAV_GROUPS, findNavTrail } from "@/components/nav-config";
 import { accessRequestsKey, type AccessRequest } from "@/components/access-requests-panel";
 
 export interface NavGroupData {
   key: NavGroupKey;
-  /** Undefined for the ungrouped overview links. */
-  label?: string;
+  label: string;
   items: NavItem[];
 }
 
 /**
  * The nav groups the current user may see, with live badge counts, plus the
- * active item. Shared by the top nav (desktop) and the slide-in sidebar
- * (phone); their queries share cache entries, so each count is fetched once.
+ * active item.
  */
 export function useNavGroups() {
   const tGroups = useTranslations("Sidebar.groups");
@@ -80,32 +68,26 @@ export function useNavGroups() {
   // parent item highlighted, without /sales also lighting up on /sales/log.
   const activeHref = findNavTrail(localelessPath)?.item.href;
 
-  const groups: NavGroupData[] = [
-    { key: "overview", items: isAdmin ? [...overviewItems, analyticsItem] : overviewItems },
-    { key: "catalog", label: tGroups("catalog"), items: catalogItems },
-    {
-      key: "sales",
-      label: tGroups("sales"),
-      items: isAdmin
-        ? [...salesItems, { ...orderApprovalsItem, badge: pendingOrderCount }]
-        : // Sellers sell by sending an order; New Sale is a direct sale.
-          salesItems.filter((item) => item.href !== "/sales"),
-    },
-  ];
-  if (isAdmin) {
-    groups.push({
-      key: "administration",
-      label: tGroups("administration"),
-      items: adminItems.map((item) =>
-        item.href === "/admin/users"
-          ? { ...item, badge: pendingAccessRequests?.length ?? 0 }
-          : item,
-      ),
-    });
-  }
+  const badges: Record<string, number> = {
+    "/orders": pendingOrderCount,
+    "/admin/users": pendingAccessRequests?.length ?? 0,
+  };
+  const groups: NavGroupData[] = NAV_GROUPS.map((group) => ({
+    key: group.groupKey,
+    label: tGroups(group.groupKey),
+    items: group.items
+      .filter((item) => isAdmin || !item.adminOnly)
+      .map((item) => ({ ...item, badge: badges[item.href] })),
+  })).filter((group) => group.items.length > 0);
 
   return {
     groups,
+    /** What waits for an admin: orders, return requests, access requests. */
+    waiting: {
+      orders: pendingOrders?.total ?? 0,
+      returns: pendingReturnRequests?.total ?? 0,
+      people: pendingAccessRequests?.length ?? 0,
+    },
     isActive: (href: string) => activeHref === href,
     isAdmin,
     isLoading,

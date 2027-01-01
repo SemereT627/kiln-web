@@ -1,85 +1,31 @@
 {
   "Sidebar": {
     "groups": {
-      "overview": "አጠቃላይ እይታ",
-      "catalog": "ካታሎግ",
-      "sales": "ሽያጭ",
-      "administration": "አስተዳደር"
+      "shop": "ሱቅ",
+      "stock": "ክምችት",
+      "office": "ቢሮ"
     },
     "items": {
-      "dashboard": "ዳሽቦርድ",
-      "analytics": "ትንታኔ",
+      "dashboard": "አጠቃላይ እይታ",
+      "analytics": "ሪፖርቶች",
       "brands": "ብራንዶች",
       "finishes": "አጨራረሶች",
-      "ceramicTypes": "የሴራሚክ አይነቶች",
-      "inventory": "ክምችት",
+      "ceramicTypes": "የሰድር አይነቶች",
+      "inventory": "ምርቶች",
       "newSale": "አዲስ ሽያጭ",
       "salesLog": "የሽያጭ መዝገብ",
-      "orderApprovals": "የትዕዛዝ ማጽደቂያ",
+      "orderApprovals": "ትዕዛዞች",
       "users": "ተጠቃሚዎች",
       "auditLogs": "የኦዲት መዝገቦች",
       "backups": "ምትኬዎች",
       "profile": "መገለጫ"
-    }
+    },
+    "search": "ምርት ፈልግ"
   },
   "Dashboard": {
     "attentionRequired": {
       "title": "ትኩረት ያስፈልጋል",
       "description": "ዝቅተኛ ወይም ያለቀባቸው ምርቶች።"
-    },
-    "workspace": {
-      "products": "{count, plural, one {# ምርት} other {# ምርቶች}}",
-      "stockValue": "የክምችት ዋጋ",
-      "showValue": "ጠቅላላ የክምችት ዋጋ አሳይ",
-      "hideValue": "ጠቅላላ የክምችት ዋጋ ደብቅ",
-      "valueHidden": "ዋጋው ተደብቋል",
-      "noPriceData": "የዋጋ መረጃ የለም",
-      "settings": "ቅንብሮች",
-      "catalog": "ካታሎግ"
-    },
-    "stockHealth": {
-      "title": "የክምችት ሁኔታ",
-      "total": "ጠቅላላ ምርቶች",
-      "inStock": "በክምችት",
-      "low": "ዝቅተኛ",
-      "out": "ያለቀ"
-    },
-    "breakdown": {
-      "title": "የሽያጭ ዝርዝር",
-      "totalLabel": "ጠቅላላ የሰድር ሽያጭ (m²)",
-      "details": "ዝርዝር",
-      "daily": "በቀን",
-      "weekly": "በሳምንት",
-      "monthly": "በወር",
-      "annually": "በዓመት",
-      "periodAria": "የገበታ ጊዜ",
-      "more": "ተጨማሪ",
-      "salesLog": "የሽያጭ መዝገብ",
-      "analytics": "ትንታኔ",
-      "tiles": "የተሸጠ ሰድር",
-      "skirting": "የተሸጠ ስከርቲንግ",
-      "transactions": "ሽያጮች",
-      "tooltipUnit": "m² ተሽጧል",
-      "tooltipTx": "{count, plural, one {# ሽያጭ} other {# ሽያጮች}}",
-      "noBrandSales": "እስካሁን የሰድር ሽያጭ የለም"
-    },
-    "orders": {
-      "title": "ትዕዛዞች እና ሽያጮች",
-      "subtitle": "ሁሉም ጊዜ",
-      "refresh": "አድስ",
-      "status": "ሁኔታ",
-      "share": "ድርሻ",
-      "count": "ትዕዛዞች",
-      "approved": "ጸድቋል",
-      "pending": "በመጠባበቅ ላይ",
-      "rejected": "ውድቅ",
-      "last7": "ያለፉት 7 ቀናት",
-      "prevWeek": "ቀዳሚ 7 ቀናት",
-      "nextWeek": "ቀጣይ 7 ቀናት",
-      "tilesSold": "የተሸጠ ሰድር (m²)",
-      "transactions": "ሽያጮች",
-      "skirting": "m ስከርቲንግ",
-      "details": "ዝርዝር"
     },
     "topProducts": {
       "title": "በብዛት የተሸጡ ምርቶች",
@@ -92,18 +38,76 @@
     "sellThrough": {
       "title": "ሽያጭ በመጠን",
       "subtitle": "ሰድሮች · ሁሉም ጊዜ",
-      "report": "ሪፖርት ክፈት",
-      "inventory": "ክምችት",
-      "analytics": "ትንታኔ",
+      "inventory": "ምርቶች",
       "rateLabel": "ከሰድር ክምችት የተሸጠ",
       "allTime": "የተሸጠ ÷ (የተሸጠ + ያለ)",
       "sold": "የተሸጠ",
       "inStock": "በክምችት",
       "noData": "እስካሁን የሰድር ክምችት የለም"
+    },
+    "title": "የሱቅ አጠቃላይ እይታ",
+    "subtitle": "የሱቁ ትዕዛዞች፣ ክምችት እና ገንዘብ፣ ሻጮች ትዕዛዝ ሲልኩ ይታደሳል።",
+    "newSale": "አዲስ ሽያጭ",
+    "products": "ምርቶች",
+    "waiting": {
+      "title": "እርስዎን የሚጠብቁ",
+      "orders": "{count, plural, =0 {የሚታይ ትዕዛዝ የለም} other {# የሚታዩ ትዕዛዞች}}",
+      "ordersHint": "ዋጋ፣ ብዛት እና ክፍያ ያረጋግጡ።",
+      "returns": "{count, plural, =0 {የሚታይ ተመላሽ የለም} other {# የሚታዩ ተመላሾች}}",
+      "returnsHint": "ሻጮች ዕቃ እንዲመለስ ጠይቀዋል።",
+      "people": "{count, plural, =0 {የመግቢያ ጥያቄ የለም} other {# የመግቢያ ጥያቄዎች}}",
+      "peopleHint": "ኪልንን ለመጠቀም የጠየቁ ሰዎች።",
+      "stock": "{count, plural, =0 {እያለቀ ያለ ምርት የለም} other {# ምርቶች እያለቁ ነው}}",
+      "stockHint": "{out, plural, =0 {ሙሉ በሙሉ ያለቀ የለም።} other {# ሙሉ በሙሉ አልቀዋል።}}"
+    },
+    "numbers": {
+      "soldToday": "ዛሬ የተሸጠ",
+      "tilesToday": "ዛሬ የተሸጠ ሰድር",
+      "stock": "ያለ ክምችት",
+      "credit": "ያልተከፈለ ዱቤ",
+      "creditOrders": "{count, plural, one {# ትዕዛዝ} other {# ትዕዛዞች}}",
+      "stockValue": "የክምችት ዋጋ",
+      "show": "ጠቅላላ የክምችት ዋጋ አሳይ",
+      "hide": "ጠቅላላ የክምችት ዋጋ ደብቅ",
+      "birr": "ብር",
+      "products": "{count, plural, one {# ምርት} other {# ምርቶች}}",
+      "catalog": "ካታሎግ",
+      "month": "በዚህ ወር የተሸጠ ሰድር"
+    },
+    "sales": {
+      "daily": "በቀን",
+      "weekly": "በሳምንት",
+      "monthly": "በወር",
+      "annually": "በዓመት",
+      "periodAria": "የገበታ ጊዜ",
+      "tooltipTx": "{count, plural, one {# ሽያጭ} other {# ሽያጮች}}",
+      "title": "የሽያጭ እይታ",
+      "all": "የሽያጭ መዝገብ",
+      "birr": "ሽያጭ፣ ብር",
+      "sqm": "የተሸጠ ሰድር፣ m²",
+      "none": "ሽያጭ የለም"
+    },
+    "latest": {
+      "title": "የቅርብ ትዕዛዞች",
+      "all": "ሁሉንም አሳይ",
+      "seller": "ሻጭ",
+      "total": "ድምር፣ ብር",
+      "payment": "ክፍያ",
+      "checked": "ታይቷል",
+      "cash": "ጥሬ ገንዘብ",
+      "bank_transfer": "ባንክ",
+      "credit": "ዱቤ",
+      "approved": "ታይቷል",
+      "pending": "አልታየም",
+      "rejected": "ውድቅ",
+      "empty": "እስካሁን ትዕዛዝ የለም",
+      "low": "እያለቀ ያለ",
+      "lowText": "{names} እና ሌሎች {more}",
+      "see": "ምርቶችን አሳይ"
     }
   },
   "Inventory": {
-    "title": "ክምችት",
+    "title": "ምርቶች",
     "subtitle": "የሴራሚክ ክምችትዎን እና የምርት ካታሎግዎን ያስተዳድሩ።",
     "export": "ላክ",
     "addProduct": "ምርት ጨምር",

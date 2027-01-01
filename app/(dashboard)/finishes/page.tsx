@@ -164,7 +164,6 @@ export default function FinishesPage() {
     <PageLayout
       aside={
         <PageHeader
-          card
           title="Finishes"
           description="Define ceramic finishes (e.g. Matte, Polished)."
           actions={
@@ -182,7 +181,7 @@ export default function FinishesPage() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Search finishes..."
-              className="pl-9 h-9 rounded-full border-transparent bg-muted dark:bg-muted"
+              className="pl-9 h-9"
               value={searchTerm}
               onChange={(e) => {
                 setSearchTerm(e.target.value);
@@ -194,14 +193,14 @@ export default function FinishesPage() {
       }
     >
 
-      <div className="flex min-h-0 flex-col overflow-hidden rounded-[20px] bg-card">
+      <div className="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-card shadow-soft">
         <div className="flex-1 flex flex-col overflow-hidden">
           <div className="flex flex-col overflow-auto">
             <Table className="min-w-125">
-              <TableHeader className="border-b">
+              <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead
-                    className="pl-4 sticky top-0 z-10 bg-card cursor-pointer hover:text-foreground transition-colors"
+                    className="pl-4 sticky top-0 z-10 bg-muted cursor-pointer hover:text-foreground transition-colors"
                     onClick={() => handleSort("name")}
                   >
                     <div className="flex items-center gap-1">
@@ -209,7 +208,7 @@ export default function FinishesPage() {
                     </div>
                   </TableHead>
                   <TableHead
-                    className="sticky top-0 z-10 bg-card cursor-pointer hover:text-foreground transition-colors"
+                    className="sticky top-0 z-10 bg-muted cursor-pointer hover:text-foreground transition-colors"
                     onClick={() => handleSort("created_at")}
                   >
                     <div className="flex items-center gap-1">
@@ -217,7 +216,7 @@ export default function FinishesPage() {
                     </div>
                   </TableHead>
                   {isAdmin && (
-                    <TableHead className="sticky top-0 right-0 z-20 w-12 bg-card text-center">
+                    <TableHead className="sticky top-0 right-0 z-20 w-12 bg-muted text-center">
                       Actions
                     </TableHead>
                   )}
