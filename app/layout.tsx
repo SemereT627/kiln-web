@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import {
-  Inter,
+  Figtree,
   Geist_Mono,
   Noto_Sans_Ethiopic,
 } from "next/font/google";
@@ -18,7 +18,7 @@ import { Toaster } from "sonner";
 
 // Generic variable names (--font-body / --font-code) so swapping the font
 // family only touches this file, never globals.css.
-const inter = Inter({
+const figtree = Figtree({
   variable: "--font-body",
   subsets: ["latin"],
 });
@@ -28,7 +28,7 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-// Inter has no Ethiopic glyphs — bank names, notes etc. are often Amharic, so
+// Figtree has no Ethiopic glyphs — bank names, notes etc. are often Amharic, so
 // give them a matching fallback instead of whatever the OS picks.
 const notoEthiopic = Noto_Sans_Ethiopic({
   variable: "--font-ethiopic",
@@ -79,7 +79,7 @@ export default async function RootLayout({
   return (
     <html
       lang={locale}
-      className={`${inter.variable} ${geistMono.variable} ${notoEthiopic.variable} h-full antialiased`}
+      className={`${figtree.variable} ${geistMono.variable} ${notoEthiopic.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">

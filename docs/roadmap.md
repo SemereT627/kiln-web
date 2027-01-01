@@ -72,7 +72,7 @@ The user chose one reference and asked for that exact interface: <https://www.pi
 - **Frame:** soft grey to lavender background, with a top bar (shop, period, sync status, account), a grouped sidebar and one light work area.
 - **Overview, top to bottom:** page title and actions, "Waiting for you" cards, a strip of four numbers, then the sales chart beside the latest orders.
 - **Parts:** white pill buttons with one black main button, small coloured icon squares, blue number pills, status dots, grey table headers. Blue for links and selection.
-- **Font:** Inter everywhere. The Lexend trial ends.
+- **Font:** Figtree everywhere (chosen 2027-01-01, replaces Inter).
 - **Kiln's own touches:** the existing logo, and tiles drawn to scale next to their name.
 - **Removed:** terracotta buttons, navy icon circles, dashed lines, half gauge, top menu, and the narrow left column on each page.
 
