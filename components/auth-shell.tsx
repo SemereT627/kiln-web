@@ -1,50 +1,27 @@
-import Link from "next/link";
-import Image from "next/image";
+import { PublicFrame } from "@/components/marketing/public-frame";
 import { TileBoard } from "@/components/marketing/tile-board";
 
 /**
- * Shared frame for the signed-out screens (login, request access, set
- * password): the landing page's sample board on the left from lg up, form
- * column on the right with a compact logo on small screens. Both logos
- * link home.
+ * Shared layout for the signed-out screens (sign in, request access, two-step
+ * sign-in, set password): sample board on the left from lg up, form card on
+ * the right.
  */
 export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex h-screen w-screen overflow-hidden">
-      {/* Left brand panel */}
-      <div className="marketing relative hidden flex-col justify-between overflow-hidden border-r border-(--m-line) p-10 lg:flex lg:w-[48%] xl:p-12">
-        <Link
-          href="/"
-          aria-label="Kiln home"
-          className="relative z-10 flex w-fit items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-        >
-          <Image src="/logo-192.png" alt="" width={30} height={30} className="rounded-md" />
-          <span className="font-display text-xl font-semibold">Kiln</span>
-        </Link>
-
-        <TileBoard className="mx-auto w-full max-w-[22rem] xl:max-w-[24rem]" />
-
-        <p className="font-display max-w-sm text-2xl leading-snug font-medium tracking-[-0.01em]">
-          Every tile in your shop, counted to the square metre.
-        </p>
-      </div>
-
-      {/* Right form panel */}
-      <div className="flex flex-1 items-center justify-center bg-background p-8">
-        <div className="w-full max-w-sm space-y-8">
-          {/* Mobile logo */}
-          <Link
-            href="/"
-            aria-label="Kiln home"
-            className="flex w-fit items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50 lg:hidden"
-          >
-            <Image src="/logo-192.png" alt="" width={28} height={28} className="rounded-md" />
-            <span className="font-display text-lg font-semibold">Kiln</span>
-          </Link>
-
-          {children}
+    <PublicFrame>
+      <div className="grid flex-1 gap-4.5 lg:grid-cols-2">
+        <div className="hidden flex-col items-center justify-center gap-8 rounded-2xl bg-tray p-10 lg:flex">
+          <TileBoard className="w-full max-w-[22rem] xl:max-w-[24rem]" />
+          <p className="w-full max-w-[22rem] text-xl leading-snug font-semibold tracking-[-0.03em] xl:max-w-[24rem]">
+            Every tile in your shop, counted to the square metre.
+          </p>
+        </div>
+        <div className="flex items-start justify-center py-6 sm:items-center">
+          <div className="w-full max-w-md space-y-6 rounded-2xl bg-card p-5 shadow-soft sm:p-7">
+            {children}
+          </div>
         </div>
       </div>
-    </div>
+    </PublicFrame>
   );
 }

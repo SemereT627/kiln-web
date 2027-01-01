@@ -98,6 +98,7 @@ Approved mockup: `docs/mockups/new-look.html`. Colours are tokens in `app/global
 - `components/page-header.tsx`: title, description, `actions`
 - `components/nav-config.ts`: sidebar links; `adminOnly` hides one from sellers and viewers
 - `components/dashboard/chart-card.tsx`: `DashCard` for Overview cards
+- `components/marketing/public-frame.tsx`: the same frame for signed-out pages (front page, and sign-in pages through `auth-shell.tsx`)
 
 shadcn components available: see `components/ui/`. Includes `select.tsx` and `alert-dialog.tsx` in addition to the base set.
 

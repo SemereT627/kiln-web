@@ -101,9 +101,9 @@ export default function MfaPage() {
   return (
     <AuthShell>
       <div className="space-y-2">
-        <h2 className="font-display text-3xl font-medium tracking-[-0.015em]">
+        <h1 className="text-2xl font-semibold tracking-[-0.03em]">
           {mode.kind === "enroll" ? "Set up two-step sign-in" : "Enter your code"}
-        </h2>
+        </h1>
         <p className="text-muted-foreground text-sm">
           {mode.kind === "enroll"
             ? "Scan this QR code with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password), then enter the 6-digit code it shows."
@@ -210,7 +210,7 @@ export default function MfaPage() {
         <button
           type="button"
           onClick={handleSignOut}
-          className="font-semibold text-foreground underline-offset-4 hover:underline"
+          className="font-semibold text-primary underline-offset-4 hover:underline"
         >
           Sign out
         </button>

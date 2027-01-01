@@ -70,14 +70,14 @@ export function TileBoard({
       role="img"
       aria-label="Sample board of ceramic tiles in 60×60, 30×60 and 40×40 formats, three of them tagged with product code and stock in square metres"
       className={cn(
-        "grid aspect-[12/13] grid-cols-12 grid-rows-[repeat(13,minmax(0,1fr))] gap-[3px] rounded-[6px] bg-(--m-grout) p-[3px] shadow-[0_30px_60px_-30px_rgb(0_0_0/0.45)]",
+        "grid aspect-[12/13] grid-cols-12 grid-rows-[repeat(13,minmax(0,1fr))] gap-[3px] rounded-[6px] bg-muted-foreground/25 p-[3px] shadow-soft",
         className,
       )}
     >
       {TILES.map((t, i) => (
         <div
           key={i}
-          className="tile-set relative rounded-[2px] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.06)]"
+          className="relative rounded-[2px] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.06)]"
           style={{
             gridColumn: `${t.col} / span ${t.w}`,
             gridRow: `${t.row} / span ${t.h}`,
@@ -86,8 +86,8 @@ export function TileBoard({
           }}
         >
           {showTags && t.tag && (
-            <div className="tag-hang absolute top-3 left-3 w-max rounded-[3px] bg-[#FBFAF7] px-2.5 py-2 text-[#24211E] shadow-[0_6px_14px_-6px_rgb(0_0_0/0.5)]">
-              <p className="font-mono text-[11px] font-medium leading-none">
+            <div className="absolute top-3 left-3 w-max rounded-[3px] bg-[#FBFAF7] px-2.5 py-2 text-[#24211E] shadow-[0_6px_14px_-6px_rgb(0_0_0/0.5)]">
+              <p className="text-[11px] font-medium leading-none">
                 {t.tag.code}
               </p>
               <p className="mt-1.5 text-[11px] leading-none text-[#6B655E]">

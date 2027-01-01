@@ -47,7 +47,7 @@ export default function SetPasswordPage() {
   return (
     <AuthShell>
       <div className="space-y-2">
-        <h2 className="font-display text-3xl font-medium tracking-[-0.015em]">Set your password</h2>
+        <h1 className="text-2xl font-semibold tracking-[-0.03em]">Set your password</h1>
         <p className="text-muted-foreground text-sm">
           Your access was approved. Choose a password to finish setting up your
           account.

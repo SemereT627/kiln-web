@@ -51,7 +51,7 @@ export default function RequestAccessPage() {
             <div className="w-fit rounded-xl bg-primary/10 p-2.5">
               <MailCheck className="size-5 text-primary" />
             </div>
-            <h2 className="font-display text-3xl font-medium tracking-[-0.015em]">Request sent</h2>
+            <h1 className="text-2xl font-semibold tracking-[-0.03em]">Request sent</h1>
             <p className="text-muted-foreground text-sm">
               Thanks, {fullName.split(" ")[0] || "there"}. An administrator will
               review your request. We&apos;ll email{" "}
@@ -71,7 +71,7 @@ export default function RequestAccessPage() {
       ) : (
         <>
           <div className="space-y-2">
-            <h2 className="font-display text-3xl font-medium tracking-[-0.015em]">Request access</h2>
+            <h1 className="text-2xl font-semibold tracking-[-0.03em]">Request access</h1>
             <p className="text-muted-foreground text-sm">
               Tell us who you are. An administrator reviews every request.
             </p>
@@ -168,7 +168,7 @@ export default function RequestAccessPage() {
             Already have an account?{" "}
             <Link
               href="/login"
-              className="text-foreground font-semibold hover:underline underline-offset-4"
+              className="text-primary font-semibold hover:underline underline-offset-4"
             >
               Sign in
             </Link>

@@ -56,7 +56,7 @@ export default function LoginPage() {
   return (
     <AuthShell>
       <div className="space-y-2">
-        <h2 className="font-display text-3xl font-medium tracking-[-0.015em]">Welcome back</h2>
+        <h1 className="text-2xl font-semibold tracking-[-0.03em]">Welcome back</h1>
         <p className="text-muted-foreground text-sm">
           Sign in to your account to continue.
         </p>
@@ -128,7 +128,7 @@ export default function LoginPage() {
         Don&apos;t have an account?{" "}
         <Link
           href="/signup"
-          className="text-foreground font-semibold hover:underline underline-offset-4"
+          className="text-primary font-semibold hover:underline underline-offset-4"
         >
           Request access
         </Link>
