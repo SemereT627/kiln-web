@@ -2,7 +2,8 @@
 DO $$ BEGIN
   CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN;
   CREATE ROLE service_role NOLOGIN BYPASSRLS;
-EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+-- unique_violation: another test file is creating them at the same moment.
+EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL; END $$;
 
 CREATE SCHEMA auth;
 CREATE TABLE auth.users (

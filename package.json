@@ -9,7 +9,7 @@
     "lint": "eslint",
     "local": "node scripts/local.mjs",
     "test": "node --test \"tests/**/*.test.mts\"",
-    "test:db": "docker run -d --name kiln-test-db -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:54329:5432 postgres:17-alpine"
+    "test:db": "docker run -d --name kiln-test-db -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:54329:5432 postgres:17-alpine"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",
