@@ -4,6 +4,7 @@ import { logAudit } from "@/lib/audit";
 import { requireAdmin, requireUser } from "@/lib/auth";
 import { parseBody } from "@/lib/validate";
 import { z } from "zod";
+import { fetchRows } from "@/lib/fetch-rows";
 
 const restockSchema = z.object({
   quantity: z.union([z.number(), z.string()]),
@@ -27,15 +28,16 @@ export async function GET(
     const { id } = await params;
     const supabase = await createRequestClient(request);
 
-    const { data, error } = await supabase
-      .from("stock_entries")
-      .select("*")
-      .eq("ceramic_id", id)
-      .order("created_at", { ascending: false });
+    const { rows } = await fetchRows<any>(
+      supabase
+        .from("stock_entries")
+        .select("*")
+        .eq("ceramic_id", id)
+        .order("created_at", { ascending: false })
+        .order("id"),
+    );
 
-    if (error) throw error;
-
-    const formatted = (data || []).map((entry: any) => ({
+    const formatted = rows.map((entry: any) => ({
       id: entry.id,
       quantity: entry.quantity,
       entryType: entry.entry_type,

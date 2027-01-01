@@ -5,6 +5,7 @@ import { requireAdmin, requireUser } from "@/lib/auth";
 import { pickSortColumn } from "@/lib/postgrest";
 import { parseBody } from "@/lib/validate";
 import { z } from "zod";
+import { fetchRows } from "@/lib/fetch-rows";
 
 const SORTABLE_COLUMNS = ["name", "created_at"] as const;
 const createFinishSchema = z.object({ name: z.string().trim().min(1, "Name is required") });
@@ -29,18 +30,15 @@ export async function GET(request: Request) {
       query = query.ilike("name", `%${search}%`);
     }
 
-    if (limit !== -1) {
-      const offset = (page - 1) * limit;
-      query = query.range(offset, offset + limit - 1);
-    }
-
-    const { data, error, count } = await query.order(sortBy, { ascending: order === "asc" });
-
-    if (error) throw error;
+    const { rows: data, count } = await fetchRows(
+      query.order(sortBy, { ascending: order === "asc" }).order("id"),
+      page,
+      limit,
+    );
 
     return NextResponse.json({
-      data: data || [],
-      total: count || 0,
+      data,
+      total: count,
       page: limit === -1 ? 1 : page,
       limit: limit === -1 ? count : limit
     });

@@ -55,7 +55,7 @@ Client-side: `lib/supabase/client.ts` → `createBrowserClient()`.
 
 ### Database
 
-Schema in `supabase/schema.sql` (run manually in Supabase SQL editor).
+Fresh install: run `supabase/schema.sql`, then every file in `supabase/migrations/` in name order.
 
 Key decisions:
 
@@ -64,7 +64,7 @@ Key decisions:
 - `ceramic_types` encodes brand + size + finish + unit + price; ceramics reference a type
 - `get_my_role()` SQL function avoids RLS recursion
 - One-admin constraint via partial unique index on `user_profiles.role`
-- Two sale-creation paths: direct POS-style sale (`POST /api/sales/sync`, mobile "Sell" tab, `requireSeller()`-gated) and `orders` → admin-approval workflow (`approve_order` RPC writes `sales` at approval time)
+- Two sale-creation paths: direct sale (`POST /api/sales`, web New Sale page, admin only) and `orders` → admin-approval workflow (`approve_order` RPC writes `sales` at approval time)
 - `returns`/`return_items` — partial per-line-item returns against an approved order, admin-recorded on web only; restores stock via a `Return` stock entry without touching the original `sales` row
 
 ### Shared UI Components

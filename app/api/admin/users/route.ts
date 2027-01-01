@@ -12,14 +12,13 @@ const createUserSchema = z.object({
   role: z.enum(["admin", "seller", "viewer"]),
 });
 
-const updateRoleSchema = z.object({
-  userId: z.string().min(1, "userId is required"),
-  role: z.enum(["admin", "seller", "viewer"]),
-});
-
-const deleteUserSchema = z.object({
-  userId: z.string().min(1, "userId is required"),
-});
+const updateUserSchema = z.union([
+  z.object({
+    userId: z.string().min(1, "userId is required"),
+    role: z.enum(["admin", "seller", "viewer"]),
+  }),
+  z.object({ userId: z.string().min(1, "userId is required"), active: z.boolean() }),
+]);
 
 export async function GET(request: Request) {
   const admin = await requireAdmin(request);
@@ -32,7 +31,7 @@ export async function GET(request: Request) {
   // Fetch all profiles plus email from auth.users via admin API
   const { data: profiles, error: profileError } = await serviceSupabase
     .from("user_profiles")
-    .select("id, full_name, role, created_at")
+    .select("id, full_name, role, created_at, deactivated_at")
     .order("created_at", { ascending: false });
 
   if (profileError) {
@@ -40,7 +39,9 @@ export async function GET(request: Request) {
   }
 
   // Get emails via admin listUsers
-  const { data: { users }, error: authError } = await serviceSupabase.auth.admin.listUsers();
+  const { data: { users }, error: authError } = await serviceSupabase.auth.admin.listUsers({
+    perPage: 1000,
+  });
   if (authError) {
     return NextResponse.json({ error: authError.message }, { status: 500 });
   }
@@ -109,22 +110,52 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const parsed = await parseBody(request, updateRoleSchema);
+  const parsed = await parseBody(request, updateUserSchema);
   if ("response" in parsed) return parsed.response;
-  const { userId, role } = parsed.data;
+  const { userId } = parsed.data;
 
-  // Mirrors the same guard on DELETE below — the UI hides the control for
-  // your own row, but that's not a substitute for enforcing it server-side.
-  // Without this, self-demotion (accidental or via a direct API call) could
-  // leave a sole admin locked out of the only page that can fix it.
+  // The UI hides the control for your own row, but that's not a substitute
+  // for enforcing it server-side. Without this, a sole admin could lock
+  // themselves out of the only page that can fix it.
   if (userId === admin.id) {
     return NextResponse.json(
-      { error: "You can't change your own role" },
+      { error: "You can't change your own role or access" },
       { status: 400 },
     );
   }
 
   const serviceSupabase = await createServiceClient();
+
+  if ("active" in parsed.data) {
+    const { active } = parsed.data;
+    // The profile decides access and takes effect on the next request; the
+    // ban also stops the session from being renewed.
+    const { error } = await serviceSupabase
+      .from("user_profiles")
+      .update({ deactivated_at: active ? null : new Date().toISOString() })
+      .eq("id", userId);
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    const { error: banError } = await serviceSupabase.auth.admin.updateUserById(userId, {
+      ban_duration: active ? "none" : "876000h",
+    });
+    if (banError) {
+      return NextResponse.json({ error: banError.message }, { status: 500 });
+    }
+
+    await logAudit({
+      actor: admin,
+      action: active ? "user.reactivate" : "user.deactivate",
+      targetTable: "user_profiles",
+      targetId: userId,
+      before: { active: !active },
+      after: { active },
+    });
+    return NextResponse.json({ success: true });
+  }
+
+  const { role } = parsed.data;
 
   const { data: before } = await serviceSupabase
     .from("user_profiles")
@@ -148,60 +179,6 @@ export async function PATCH(request: Request) {
     targetId: userId,
     before: { role: before?.role ?? null },
     after: { role },
-  });
-
-  return NextResponse.json({ success: true });
-}
-
-export async function DELETE(request: Request) {
-  const admin = await requireAdmin(request);
-  if (!admin) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
-
-  const parsed = await parseBody(request, deleteUserSchema);
-  if ("response" in parsed) return parsed.response;
-  const { userId } = parsed.data;
-
-  if (userId === admin.id) {
-    return NextResponse.json(
-      { error: "You can't delete your own account" },
-      { status: 400 },
-    );
-  }
-
-  const serviceSupabase = await createServiceClient();
-
-  const { data: profile } = await serviceSupabase
-    .from("user_profiles")
-    .select("full_name, role")
-    .eq("id", userId)
-    .single();
-
-  const { data: authUser } = await serviceSupabase.auth.admin.getUserById(userId);
-
-  // sales.sold_by has no ON DELETE action — detach this user's past sales
-  // records instead of leaving the delete blocked by the FK.
-  await serviceSupabase
-    .from("sales")
-    .update({ sold_by: null })
-    .eq("sold_by", userId);
-
-  const { error } = await serviceSupabase.auth.admin.deleteUser(userId);
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-
-  await logAudit({
-    actor: admin,
-    action: "user.delete",
-    targetTable: "user_profiles",
-    targetId: userId,
-    before: {
-      email: authUser?.user?.email ?? null,
-      fullName: profile?.full_name ?? null,
-      role: profile?.role ?? null,
-    },
   });
 
   return NextResponse.json({ success: true });

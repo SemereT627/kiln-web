@@ -125,6 +125,7 @@
     "statusIn": "በክምችት ውስጥ",
     "statusLow": "ዝቅተኛ ክምችት",
     "statusOut": "ከክምችት ውጪ",
+    "statusArchived": "በማህደር ያሉ",
     "clearFilters": "ማጣሪያዎችን አጽዳ",
     "clear": "አጽዳ",
     "sortBy": "ደርድር በ",
@@ -146,15 +147,18 @@
     "dotOut": "አልቋል",
     "actions": "ተግባሮች",
     "edit": "አርትዕ",
-    "delete": "ሰርዝ",
+    "archive": "ወደ ማህደር አስገባ",
+    "restore": "መልስ",
+    "archivedToast": "ምርቱ ወደ ማህደር ገብቷል",
+    "restoredToast": "ምርቱ ተመልሷል",
+    "archiveFailed": "ምርቱን ማዘመን አልተቻለም። እባክዎ እንደገና ይሞክሩ።",
     "emptyTitle": "ምንም ምርት አልተገኘም",
     "emptyFiltered": "ፍለጋዎን ወይም ማጣሪያዎችዎን ያስተካክሉ።",
     "emptyDefault": "የመጀመሪያ ምርትዎን ይጨምሩ።",
     "showing": "{from} እስከ {to} ከ{total} ምርቶች እያሳየ ነው",
-    "deleteDialog": {
-      "title": "ምርት ሰርዝ",
-      "description": "ይህ ምርቱን እና ተዛማጅ የክምችት ምዝግቦችን በቋሚነት ይሰርዛል። ይህ ተግባር መቀልበስ አይቻልም።",
-      "confirmLabel": "ሰርዝ"
+    "archiveDialog": {
+      "title": "ምርቱን ወደ ማህደር አስገባ",
+      "description": "ምርቱ ከክምችት ዝርዝር፣ ከስልክ ካታሎግ እና ከጠቅላላ ክምችት ይወጣል። የሽያጭ እና የክምችት ታሪኩ ይቆያል፣ «በማህደር ያሉ» ከሚለው ማጣሪያ መመለስ ይችላሉ።"
     },
     "stockBreakdown": {
       "title": "የክምችት ዝርዝር",

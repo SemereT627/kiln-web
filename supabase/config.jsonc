@@ -1,0 +1,20 @@
+// The local test copy (`npm run local`). Nothing here touches the live project.
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "kiln-web",
+  "api": { "enabled": true, "port": 54321, "schemas": ["public"], "max_rows": 1000 },
+  "db": {
+    "port": 54322,
+    "major_version": 17,
+    // scripts/local.mjs loads schema.sql first, then the migrations.
+    "migrations": { "enabled": false },
+    "seed": { "enabled": false }
+  },
+  "auth": {
+    "enabled": true,
+    "site_url": "http://localhost:3100",
+    "jwt_expiry": 3600,
+    "enable_signup": false,
+    "mfa": { "totp": { "enroll_enabled": true, "verify_enabled": true } }
+  }
+}

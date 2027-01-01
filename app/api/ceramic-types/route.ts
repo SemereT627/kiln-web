@@ -5,6 +5,7 @@ import { requireAdmin, requireUser } from "@/lib/auth";
 import { pickSortColumn } from "@/lib/postgrest";
 import { parseBody } from "@/lib/validate";
 import { z } from "zod";
+import { fetchRows } from "@/lib/fetch-rows";
 
 const SORTABLE_COLUMNS = ["size", "measurement_unit", "price_per_unit", "created_at"] as const;
 
@@ -50,24 +51,21 @@ export async function GET(request: Request) {
       query = query.ilike("size", `%${search}%`);
     }
 
-    if (limit !== -1) {
-      const offset = (page - 1) * limit;
-      query = query.range(offset, offset + limit - 1);
-    }
-
-    const { data, error, count } = await query.order(sortBy, { ascending: order === "asc" });
-
-    if (error) throw error;
+    const { rows: data, count } = await fetchRows(
+      query.order(sortBy, { ascending: order === "asc" }).order("id"),
+      page,
+      limit,
+    );
     
     // Normalise: ensure measurement_unit always has a value
-    const normalised = (data || []).map((t: any) => ({
+    const normalised = data.map((t: any) => ({
       ...t,
       measurement_unit: t.measurement_unit || "m²",
     }));
 
     return NextResponse.json({
       data: normalised,
-      total: count || 0,
+      total: count,
       page: limit === -1 ? 1 : page,
       limit: limit === -1 ? count : limit
     });

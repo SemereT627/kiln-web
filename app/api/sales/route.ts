@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { createServiceClient, createRequestClient } from "@/lib/supabase/server";
-import { requireSeller, requireUser } from "@/lib/auth";
+import { requireAdmin, requireUser } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { sanitizeSearchTerm } from "@/lib/postgrest";
+import { fetchRows } from "@/lib/fetch-rows";
 
 export async function GET(request: Request) {
   try {
@@ -80,16 +81,13 @@ export async function GET(request: Request) {
       query = query.lte("sold_at", `${dateTo}T23:59:59.999+03:00`);
     }
 
-    if (limit !== -1) {
-      const offset = (page - 1) * limit;
-      query = query.range(offset, offset + limit - 1);
-    }
+    const { rows: data, count } = await fetchRows(
+      query.order("sold_at", { ascending: false }).order("id"),
+      page,
+      limit,
+    );
 
-    const { data, error, count } = await query.order("sold_at", { ascending: false });
-
-    if (error) throw error;
-
-    const formattedData = (data || []).map((item: any) => {
+    const formattedData = data.map((item: any) => {
       const orderItem = item.order_items?.[0] ?? null;
       return {
         id: item.id,
@@ -114,7 +112,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       data: formattedData,
-      total: count || 0,
+      total: count,
       page: limit === -1 ? 1 : page,
       limit: limit === -1 ? count : limit
     });
@@ -136,7 +134,7 @@ async function resolvePrice(
   priceAtSale: unknown,
 ) {
   if (priceAtSale !== undefined && priceAtSale !== null) {
-    // Sellers may negotiate a price on the web New Sale form, but never 0, negative or NaN.
+    // A negotiated price is fine, but never 0, negative or NaN.
     const price = Number(priceAtSale);
     if (!Number.isFinite(price) || price <= 0) throw new InvalidSaleError("Price must be greater than 0");
     return price;
@@ -146,13 +144,15 @@ async function resolvePrice(
     .select("price_per_unit")
     .eq("id", ceramicId)
     .single();
-  return ceramic?.price_per_unit ?? 0;
+  if (!(ceramic?.price_per_unit > 0)) throw new InvalidSaleError("This product has no price yet");
+  return ceramic!.price_per_unit;
 }
 
 export async function POST(request: Request) {
   try {
-    const seller = await requireSeller(request);
-    if (!seller) {
+    // Sellers record sales as orders, which an admin approves.
+    const admin = await requireAdmin(request);
+    if (!admin) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -204,7 +204,7 @@ export async function POST(request: Request) {
               ceramic_id: item.ceramicId,
               quantity: item.quantity,
               price_at_sale: priceAtSale,
-              sold_by: seller.id,
+              sold_by: admin.id,
               sold_at: new Date().toISOString(),
             },
           ])
@@ -216,7 +216,7 @@ export async function POST(request: Request) {
         } else {
           results.push({ ceramicId: item.ceramicId, success: true, data });
           await logAudit({
-            actor: seller,
+            actor: admin,
             action: "sale.create",
             targetTable: "sales",
             targetId: data.id,
@@ -244,7 +244,7 @@ export async function POST(request: Request) {
       ceramic_id: ceramicId,
       quantity,
       price_at_sale: priceAtSale,
-      sold_by: seller.id,
+      sold_by: admin.id,
       sold_at: new Date().toISOString(),
     };
 
@@ -257,7 +257,7 @@ export async function POST(request: Request) {
     if (error) throw error;
 
     await logAudit({
-      actor: seller,
+      actor: admin,
       action: "sale.create",
       targetTable: "sales",
       targetId: data.id,

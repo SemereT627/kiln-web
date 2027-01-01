@@ -1,14 +1,13 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/auth";
+import { fetchRows } from "@/lib/fetch-rows";
 
 // Addis Ababa is fixed UTC+3 (no DST) — same convention as /api/sales and
 // get_sales_day_summary, so analytics days line up with the Sales Log.
 const TZ_OFFSET = "+03:00";
 const TZ_OFFSET_MS = 3 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
-// PostgREST caps responses at 1000 rows by default, so sales are paged.
-const PAGE_SIZE = 1000;
 
 type Unit = "m²" | "m" | "pcs";
 type Granularity = "day" | "week" | "month";
@@ -29,6 +28,7 @@ interface InventoryRow {
   size: string | null;
   measurement_unit: string | null;
   current_stock: number;
+  archived_at: string | null;
 }
 
 const isDateString = (s: string | null): s is string =>
@@ -74,19 +74,15 @@ async function fetchSales(
   from: string,
   to: string,
 ) {
-  const rows: SaleRow[] = [];
-  for (let offset = 0; ; offset += PAGE_SIZE) {
-    const { data, error } = await supabase
+  const { rows } = await fetchRows<SaleRow>(
+    supabase
       .from("sales")
       .select("quantity, price_at_sale, sold_at, sold_by, ceramic_id")
       .gte("sold_at", `${from}T00:00:00.000${TZ_OFFSET}`)
       .lte("sold_at", `${to}T23:59:59.999${TZ_OFFSET}`)
       .order("sold_at", { ascending: true })
-      .range(offset, offset + PAGE_SIZE - 1);
-    if (error) throw error;
-    rows.push(...((data || []) as SaleRow[]));
-    if (!data || data.length < PAGE_SIZE) break;
-  }
+      .order("id"),
+  );
   return rows.map((r) => ({
     ...r,
     quantity: Number(r.quantity),
@@ -136,17 +132,19 @@ export async function GET(request: Request) {
 
     const supabase = await createClient();
 
-    const [sales, prevSales, inventoryRes] = await Promise.all([
+    const [sales, prevSales, { rows: products }] = await Promise.all([
       fetchSales(supabase, dateFrom, dateTo),
       fetchSales(supabase, prevFrom, prevTo),
-      supabase
-        .from("vw_ceramics_inventory")
-        .select("id, product_code, name, brand_name, size, measurement_unit, current_stock"),
+      fetchRows<InventoryRow>(
+        supabase
+          .from("vw_ceramics_inventory")
+          .select("id, product_code, name, brand_name, size, measurement_unit, current_stock, archived_at")
+          .order("id"),
+      ),
     ]);
-    if (inventoryRes.error) throw inventoryRes.error;
 
     const inventory = new Map<string, InventoryRow>();
-    for (const row of (inventoryRes.data || []) as InventoryRow[]) {
+    for (const row of products) {
       inventory.set(row.id, { ...row, current_stock: Number(row.current_stock) });
     }
     const unitOf = (id: string): Unit =>
@@ -225,7 +223,7 @@ export async function GET(request: Request) {
     // current stock at that pace. Products with stock but no sales in the
     // range are slow movers.
     const health = [...inventory.values()]
-      .filter((item) => item.current_stock > 0)
+      .filter((item) => item.current_stock > 0 && !item.archived_at)
       .map((item) => {
         const sold = byProduct.get(item.id)?.quantity ?? 0;
         const dailyPace = sold / rangeDays;

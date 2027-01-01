@@ -106,8 +106,13 @@ export async function proxy(request: NextRequest) {
   // Protect /admin routes — same role check as requireAdmin() in lib/auth.ts,
   // reused directly since it's just a service-role lookup by id (no
   // session/cookie dependency to conflict with the client wired up above).
-  // /analytics exposes revenue and per-seller figures, so it's admin-only too.
-  if (strippedPath.startsWith("/admin") || strippedPath.startsWith("/analytics")) {
+  // /analytics exposes revenue and per-seller figures, so it's admin-only too,
+  // and so is New Sale (/sales itself, not /sales/log).
+  if (
+    strippedPath.startsWith("/admin") ||
+    strippedPath.startsWith("/analytics") ||
+    strippedPath === "/sales"
+  ) {
     const role = await getRole(user.id);
 
     if (role !== "admin") {

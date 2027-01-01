@@ -1,6 +1,7 @@
 -- ============================================================
--- Kiln — Full Database Schema (single source of truth)
--- Run this in the Supabase SQL editor on a fresh project.
+-- Kiln — database baseline: an exact copy of the live schema on 2026-12-31.
+-- Do not edit. Later changes are the dated files in migrations/.
+-- Fresh project: run this file, then every file in migrations/ in name order.
 -- ============================================================
 -- 1. Brands
 CREATE TABLE brands (
@@ -30,11 +31,10 @@ CREATE TABLE ceramics (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   product_code TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL,
-  type_id UUID REFERENCES ceramic_types(id) ON DELETE
-  SET NULL,
-    image_url TEXT,
-    created_at TIMESTAMPTZ DEFAULT now(),
-    updated_at TIMESTAMPTZ DEFAULT now()
+  type_id UUID REFERENCES ceramic_types(id),
+  image_url TEXT,
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now()
 );
 -- 5. Stock Entries
 -- Restock: new inventory arriving (direction is always 'add', no reason).
@@ -42,8 +42,8 @@ CREATE TABLE ceramics (
 CREATE TABLE stock_entries (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   ceramic_id UUID REFERENCES ceramics(id) ON DELETE CASCADE,
-  quantity NUMERIC NOT NULL CHECK (quantity > 0),
-  entry_type TEXT NOT NULL CHECK (
+  quantity NUMERIC NOT NULL CONSTRAINT stock_entries_quantity_positive CHECK (quantity > 0),
+  entry_type TEXT CHECK (
     entry_type IN ('Restock', 'Adjustment', 'Return')
   ),
   direction TEXT NOT NULL DEFAULT 'add' CHECK (direction IN ('add', 'remove')),
@@ -53,7 +53,7 @@ CREATE TABLE stock_entries (
   supplier TEXT,
   notes TEXT,
   created_at TIMESTAMPTZ DEFAULT now(),
-  CHECK (
+  CONSTRAINT stock_entries_type_shape CHECK (
     (
       entry_type = 'Restock'
       AND direction = 'add'
@@ -77,7 +77,7 @@ CREATE TABLE stock_entries (
 CREATE TABLE sales (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   ceramic_id UUID REFERENCES ceramics(id) ON DELETE CASCADE,
-  quantity NUMERIC NOT NULL CHECK (quantity > 0),
+  quantity NUMERIC NOT NULL CONSTRAINT sales_quantity_positive CHECK (quantity > 0),
   price_at_sale NUMERIC NOT NULL,
   sold_by UUID,
   -- FK to user_profiles(id) added below, once that table exists
@@ -131,75 +131,36 @@ FROM ceramics c
 -- ceramics-list summary card, applying the same filters GET /api/ceramics
 -- applies per-row — the aggregation happens in Postgres so it's correct at
 -- any catalog size, not capped by a row-fetch limit in the API route.
-CREATE OR REPLACE FUNCTION public.get_ceramics_summary(
-    p_search TEXT DEFAULT NULL,
-    p_brand_id UUID DEFAULT NULL,
-    p_finish_name TEXT DEFAULT NULL,
-    p_size TEXT DEFAULT NULL,
-    p_status TEXT DEFAULT NULL
-  ) RETURNS TABLE (
-    type_id UUID,
-    brand_name TEXT,
-    size TEXT,
-    finish_name TEXT,
-    measurement_unit TEXT,
-    price_per_unit NUMERIC,
-    initial_stock NUMERIC,
-    sold_stock NUMERIC,
-    current_stock NUMERIC,
-    product_count BIGINT
-  ) LANGUAGE sql STABLE AS $$
-SELECT v.type_id,
-  v.brand_name,
-  v.size,
-  v.finish_name,
-  v.measurement_unit,
-  v.price_per_unit,
-  COALESCE(SUM(v.initial_stock), 0) AS initial_stock,
-  COALESCE(SUM(v.sold_stock), 0) AS sold_stock,
-  COALESCE(SUM(v.current_stock), 0) AS current_stock,
-  COUNT(*) AS product_count
-FROM vw_ceramics_inventory v
-WHERE (
-    p_search IS NULL
-    OR p_search = ''
-    OR v.name ILIKE '%' || p_search || '%'
-    OR v.product_code ILIKE '%' || p_search || '%'
-  )
-  AND (
-    p_brand_id IS NULL
-    OR v.brand_id = p_brand_id
-  )
-  AND (
-    p_finish_name IS NULL
-    OR v.finish_name = p_finish_name
-  )
-  AND (
-    p_size IS NULL
-    OR v.size = p_size
-  )
-  AND (
-    p_status IS NULL
-    OR (
-      p_status = 'in'
-      AND v.current_stock > 5
+CREATE OR REPLACE FUNCTION public.get_ceramics_summary(p_search text DEFAULT NULL::text, p_brand_id uuid DEFAULT NULL::uuid, p_finish_name text DEFAULT NULL::text, p_size text DEFAULT NULL::text, p_status text DEFAULT NULL::text)
+ RETURNS TABLE(type_id uuid, brand_name text, size text, finish_name text, measurement_unit text, price_per_unit numeric, initial_stock numeric, sold_stock numeric, current_stock numeric, product_count bigint)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $$
+  SELECT
+    v.type_id,
+    v.brand_name,
+    v.size,
+    v.finish_name,
+    v.measurement_unit,
+    v.price_per_unit,
+    COALESCE(SUM(v.initial_stock), 0) AS initial_stock,
+    COALESCE(SUM(v.sold_stock), 0)    AS sold_stock,
+    COALESCE(SUM(v.current_stock), 0) AS current_stock,
+    COUNT(*)                          AS product_count
+  FROM vw_ceramics_inventory v
+  WHERE
+    (p_search IS NULL OR p_search = '' OR v.name ILIKE '%' || p_search || '%' OR v.product_code ILIKE '%' || p_search || '%')
+    AND (p_brand_id IS NULL OR v.brand_id = p_brand_id)
+    AND (p_finish_name IS NULL OR v.finish_name = p_finish_name)
+    AND (p_size IS NULL OR v.size = p_size)
+    AND (
+      p_status IS NULL
+      OR (p_status = 'in'  AND v.current_stock > 5)
+      OR (p_status = 'low' AND v.current_stock > 0 AND v.current_stock <= 5)
+      OR (p_status = 'out' AND v.current_stock <= 0)
     )
-    OR (
-      p_status = 'low'
-      AND v.current_stock > 0
-      AND v.current_stock <= 5
-    )
-    OR (
-      p_status = 'out'
-      AND v.current_stock <= 0
-    )
-  )
-GROUP BY v.type_id,
-  v.brand_name,
-  v.size,
-  v.finish_name,
-  v.measurement_unit,
-  v.price_per_unit;
+  GROUP BY v.type_id, v.brand_name, v.size, v.finish_name, v.measurement_unit, v.price_per_unit;
 $$;
 -- Paginated day-level summary for the Sales Log page — groups sales by
 -- calendar day in Addis Ababa local time (the business's only timezone),
@@ -208,25 +169,13 @@ $$;
 -- totals across the WHOLE filtered range (not just the current page) as
 -- repeated columns, via a cross join, so the header stat cards stay
 -- accurate without a second round trip.
--- ceramic_types is LEFT JOINed (not INNER) because ceramics.type_id can be
--- NULL — its ceramic_type may have been deleted (ON DELETE SET NULL) while
--- the ceramic and its sale history remain.
-CREATE OR REPLACE FUNCTION public.get_sales_day_summary(
-    p_date_from TIMESTAMPTZ DEFAULT NULL,
-    p_date_to TIMESTAMPTZ DEFAULT NULL,
-    p_page INT DEFAULT 1,
-    p_limit INT DEFAULT 10
-  ) RETURNS TABLE (
-    sale_date DATE,
-    transaction_count BIGINT,
-    total_sqm NUMERIC,
-    total_linear NUMERIC,
-    gross_total NUMERIC,
-    total_days BIGINT,
-    grand_transaction_count BIGINT,
-    grand_total_sqm NUMERIC,
-    grand_total_linear NUMERIC
-  ) LANGUAGE sql STABLE AS $$
+-- ceramic_types is LEFT JOINed (not INNER) because ceramics.type_id can be NULL.
+CREATE OR REPLACE FUNCTION public.get_sales_day_summary(p_date_from timestamp with time zone DEFAULT NULL::timestamp with time zone, p_date_to timestamp with time zone DEFAULT NULL::timestamp with time zone, p_page integer DEFAULT 1, p_limit integer DEFAULT 10)
+ RETURNS TABLE(sale_date date, transaction_count bigint, total_sqm numeric, total_linear numeric, gross_total numeric, total_days bigint, grand_transaction_count bigint, grand_total_sqm numeric, grand_total_linear numeric)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $$
 WITH days AS (
   SELECT
     (s.sold_at AT TIME ZONE 'Africa/Addis_Ababa')::date AS sale_date,
@@ -280,19 +229,21 @@ ORDER BY d.sale_date DESC
 LIMIT p_limit OFFSET GREATEST(p_page - 1, 0) * p_limit;
 $$;
 -- Block oversell: a Sale can never exceed current_stock.
-CREATE OR REPLACE FUNCTION public.check_sale_stock() RETURNS TRIGGER AS $$
-DECLARE available NUMERIC;
+CREATE OR REPLACE FUNCTION public.check_sale_stock()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $$
+DECLARE
+  available NUMERIC;
 BEGIN
-SELECT current_stock INTO available
-FROM vw_ceramics_inventory
-WHERE id = NEW.ceramic_id;
-IF NEW.quantity > COALESCE(available, 0) THEN RAISE EXCEPTION 'Sale quantity (%) exceeds current stock (%)',
-NEW.quantity,
-COALESCE(available, 0);
-END IF;
-RETURN NEW;
+  SELECT current_stock INTO available FROM vw_ceramics_inventory WHERE id = NEW.ceramic_id;
+  IF NEW.quantity > COALESCE(available, 0) THEN
+    RAISE EXCEPTION 'Sale quantity (%) exceeds current stock (%)', NEW.quantity, COALESCE(available, 0);
+  END IF;
+  RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 CREATE TRIGGER trg_check_sale_stock BEFORE
 INSERT ON sales FOR EACH ROW EXECUTE PROCEDURE check_sale_stock();
 -- 8. User Profiles
@@ -308,13 +259,18 @@ CREATE TABLE user_profiles (
 ALTER TABLE sales
 ADD CONSTRAINT sales_sold_by_fkey FOREIGN KEY (sold_by) REFERENCES user_profiles(id);
 -- Auto-create profile on signup
-CREATE OR REPLACE FUNCTION public.handle_new_user() RETURNS TRIGGER AS $$ BEGIN
-INSERT INTO public.user_profiles (id, full_name)
-VALUES (NEW.id, NEW.raw_user_meta_data->>'full_name');
-RETURN NEW;
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $$
+BEGIN
+  INSERT INTO public.user_profiles (id, full_name)
+  VALUES (NEW.id, NEW.raw_user_meta_data->>'full_name');
+  RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = public;
+$$;
 CREATE TRIGGER on_auth_user_created
 AFTER
 INSERT ON auth.users FOR EACH ROW EXECUTE PROCEDURE handle_new_user();
@@ -376,10 +332,16 @@ CREATE INDEX idx_order_items_order_id ON order_items (order_id);
 CREATE INDEX idx_returns_order_id ON returns (order_id);
 CREATE INDEX idx_return_items_return_id ON return_items (return_id);
 CREATE INDEX idx_return_items_order_item_id ON return_items (order_item_id);
-CREATE OR REPLACE FUNCTION public.touch_order_updated_at() RETURNS TRIGGER AS $$ BEGIN NEW.updated_at := now();
-RETURN NEW;
+CREATE OR REPLACE FUNCTION public.touch_order_updated_at()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $$
+BEGIN
+  NEW.updated_at := now();
+  RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 CREATE TRIGGER trg_orders_touch_updated_at BEFORE
 UPDATE ON orders FOR EACH ROW EXECUTE PROCEDURE touch_order_updated_at();
 -- Atomically approve an order: insert one `sales` row per order item and
@@ -394,168 +356,155 @@ UPDATE ON orders FOR EACH ROW EXECUTE PROCEDURE touch_order_updated_at();
 -- concurrent reject/approve to race the update, and the existing
 -- trg_check_sale_stock trigger validates the (possibly overridden) quantity
 -- against current stock when the sales row is inserted.
-CREATE OR REPLACE FUNCTION public.approve_order(
-    p_order_id UUID,
-    p_admin_id UUID,
-    p_overrides JSONB DEFAULT NULL
-  ) RETURNS TABLE(sale_id UUID) AS $$
-DECLARE item RECORD;
-new_sale_id UUID;
-v_seller UUID;
-v_override JSONB;
-v_price NUMERIC;
-v_quantity NUMERIC;
+CREATE OR REPLACE FUNCTION public.approve_order(p_order_id uuid, p_admin_id uuid, p_overrides jsonb DEFAULT NULL::jsonb)
+ RETURNS TABLE(sale_id uuid)
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $$
+DECLARE
+  item        RECORD;
+  new_sale_id UUID;
+  v_seller    UUID;
+  v_override  JSONB;
+  v_price     NUMERIC;
+  v_quantity  NUMERIC;
 BEGIN
-SELECT seller_id INTO v_seller
-FROM orders
-WHERE id = p_order_id
-  AND status = 'pending' FOR
-UPDATE;
-IF NOT FOUND THEN RAISE EXCEPTION 'Order % is not pending',
-p_order_id;
-END IF;
-FOR item IN
-SELECT *
-FROM order_items
-WHERE order_id = p_order_id LOOP v_price := item.price_at_sale;
-v_quantity := item.quantity;
-v_override := NULL;
-IF p_overrides IS NOT NULL THEN
-SELECT o INTO v_override
-FROM jsonb_array_elements(p_overrides) o
-WHERE (o->>'orderItemId')::UUID = item.id;
-IF v_override IS NOT NULL THEN IF v_override ? 'priceAtSale' THEN v_price := (v_override->>'priceAtSale')::NUMERIC;
-END IF;
-IF v_override ? 'quantity' THEN v_quantity := (v_override->>'quantity')::NUMERIC;
-END IF;
-END IF;
-END IF;
-IF v_price <= 0 THEN RAISE EXCEPTION 'Price at sale must be greater than 0 (order item %)',
-item.id;
-END IF;
-IF v_quantity <= 0 THEN RAISE EXCEPTION 'Quantity must be greater than 0 (order item %)',
-item.id;
-END IF;
-IF v_price <> item.price_at_sale
-OR v_quantity <> item.quantity THEN
-UPDATE order_items
-SET price_at_sale = v_price,
-  quantity = v_quantity
-WHERE id = item.id;
-END IF;
-INSERT INTO sales (
-    ceramic_id,
-    quantity,
-    price_at_sale,
-    sold_by,
-    sold_at
-  )
-VALUES (
-    item.ceramic_id,
-    v_quantity,
-    v_price,
-    v_seller,
-    now()
-  )
-RETURNING id INTO new_sale_id;
-UPDATE order_items
-SET sale_id = new_sale_id
-WHERE id = item.id;
-sale_id := new_sale_id;
-RETURN NEXT;
-END LOOP;
-UPDATE orders
-SET status = 'approved',
-  reviewed_by = p_admin_id,
-  reviewed_at = now()
-WHERE id = p_order_id;
+  SELECT seller_id INTO v_seller
+  FROM orders
+  WHERE id = p_order_id AND status = 'pending'
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Order % is not pending', p_order_id;
+  END IF;
+
+  FOR item IN SELECT * FROM order_items WHERE order_id = p_order_id LOOP
+    v_price    := item.price_at_sale;
+    v_quantity := item.quantity;
+    v_override := NULL;
+
+    IF p_overrides IS NOT NULL THEN
+      SELECT o INTO v_override
+      FROM jsonb_array_elements(p_overrides) o
+      WHERE (o->>'orderItemId')::UUID = item.id;
+
+      IF v_override IS NOT NULL THEN
+        IF v_override ? 'priceAtSale' THEN
+          v_price := (v_override->>'priceAtSale')::NUMERIC;
+        END IF;
+        IF v_override ? 'quantity' THEN
+          v_quantity := (v_override->>'quantity')::NUMERIC;
+        END IF;
+      END IF;
+    END IF;
+
+    IF v_price <= 0 THEN
+      RAISE EXCEPTION 'Price at sale must be greater than 0 (order item %)', item.id;
+    END IF;
+    IF v_quantity <= 0 THEN
+      RAISE EXCEPTION 'Quantity must be greater than 0 (order item %)', item.id;
+    END IF;
+
+    IF v_price <> item.price_at_sale OR v_quantity <> item.quantity THEN
+      UPDATE order_items SET price_at_sale = v_price, quantity = v_quantity WHERE id = item.id;
+    END IF;
+
+    INSERT INTO sales (ceramic_id, quantity, price_at_sale, sold_by, sold_at)
+    VALUES (item.ceramic_id, v_quantity, v_price, v_seller, now())
+    RETURNING id INTO new_sale_id;
+
+    UPDATE order_items SET sale_id = new_sale_id WHERE id = item.id;
+
+    sale_id := new_sale_id;
+    RETURN NEXT;
+  END LOOP;
+
+  UPDATE orders
+  SET status = 'approved', reviewed_by = p_admin_id, reviewed_at = now()
+  WHERE id = p_order_id;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 -- Block over-returning: a line item can never have more returned against it
 -- (across all return events) than was originally ordered.
-CREATE OR REPLACE FUNCTION public.check_return_quantity() RETURNS TRIGGER AS $$
-DECLARE ordered NUMERIC;
-returned NUMERIC;
+CREATE OR REPLACE FUNCTION public.check_return_quantity()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $$
+DECLARE
+  ordered   NUMERIC;
+  returned  NUMERIC;
 BEGIN
-SELECT quantity INTO ordered
-FROM order_items
-WHERE id = NEW.order_item_id;
-SELECT COALESCE(SUM(quantity), 0) INTO returned
-FROM return_items
-WHERE order_item_id = NEW.order_item_id;
-IF NEW.quantity > (ordered - returned) THEN RAISE EXCEPTION 'Return quantity (%) exceeds remaining returnable quantity (%)',
-NEW.quantity,
-(ordered - returned);
-END IF;
-RETURN NEW;
+  SELECT quantity INTO ordered FROM order_items WHERE id = NEW.order_item_id;
+  SELECT COALESCE(SUM(quantity), 0) INTO returned
+  FROM return_items WHERE order_item_id = NEW.order_item_id;
+
+  IF NEW.quantity > (ordered - returned) THEN
+    RAISE EXCEPTION 'Return quantity (%) exceeds remaining returnable quantity (%)',
+      NEW.quantity, (ordered - returned);
+  END IF;
+  RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 CREATE TRIGGER trg_check_return_quantity BEFORE
 INSERT ON return_items FOR EACH ROW EXECUTE PROCEDURE check_return_quantity();
 -- Atomically record a return: for each {order_item_id, quantity}, add a
 -- 'Return' stock_entries row (stock goes back up) and a return_items row
 -- (trg_check_return_quantity caps it). Only approved orders are eligible —
 -- a return only makes sense once a sale actually happened.
-CREATE OR REPLACE FUNCTION public.record_return(
-    p_order_id UUID,
-    p_admin_id UUID,
-    p_items JSONB,
-    -- [{ "orderItemId": "...", "quantity": 1 }, ...]
-    p_notes TEXT
-  ) RETURNS UUID AS $$
-DECLARE v_status TEXT;
-v_return_id UUID;
-v_item JSONB;
-v_order_item_id UUID;
-v_quantity NUMERIC;
-v_ceramic_id UUID;
-v_stock_entry_id UUID;
+CREATE OR REPLACE FUNCTION public.record_return(p_order_id uuid, p_admin_id uuid, p_items jsonb, p_notes text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $$
+DECLARE
+  v_status        TEXT;
+  v_return_id     UUID;
+  v_item          JSONB;
+  v_order_item_id UUID;
+  v_quantity      NUMERIC;
+  v_ceramic_id    UUID;
+  v_stock_entry_id UUID;
 BEGIN
-SELECT status INTO v_status
-FROM orders
-WHERE id = p_order_id FOR
-UPDATE;
-IF NOT FOUND THEN RAISE EXCEPTION 'Order % not found',
-p_order_id;
-END IF;
-IF v_status <> 'approved' THEN RAISE EXCEPTION 'Only approved orders can have returns recorded';
-END IF;
-IF jsonb_array_length(p_items) = 0 THEN RAISE EXCEPTION 'A return must include at least one item';
-END IF;
-INSERT INTO returns (order_id, created_by, notes)
-VALUES (p_order_id, p_admin_id, p_notes)
-RETURNING id INTO v_return_id;
-FOR v_item IN
-SELECT *
-FROM jsonb_array_elements(p_items) LOOP v_order_item_id := (v_item->>'orderItemId')::UUID;
-v_quantity := (v_item->>'quantity')::NUMERIC;
-SELECT ceramic_id INTO v_ceramic_id
-FROM order_items
-WHERE id = v_order_item_id
-  AND order_id = p_order_id;
-IF NOT FOUND THEN RAISE EXCEPTION 'Order item % does not belong to order %',
-v_order_item_id,
-p_order_id;
-END IF;
-INSERT INTO stock_entries (ceramic_id, quantity, entry_type, direction)
-VALUES (v_ceramic_id, v_quantity, 'Return', 'add')
-RETURNING id INTO v_stock_entry_id;
-INSERT INTO return_items (
-    return_id,
-    order_item_id,
-    quantity,
-    stock_entry_id
-  )
-VALUES (
-    v_return_id,
-    v_order_item_id,
-    v_quantity,
-    v_stock_entry_id
-  );
-END LOOP;
-RETURN v_return_id;
+  SELECT status INTO v_status FROM orders WHERE id = p_order_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Order % not found', p_order_id;
+  END IF;
+  IF v_status <> 'approved' THEN
+    RAISE EXCEPTION 'Only approved orders can have returns recorded';
+  END IF;
+
+  IF jsonb_array_length(p_items) = 0 THEN
+    RAISE EXCEPTION 'A return must include at least one item';
+  END IF;
+
+  INSERT INTO returns (order_id, created_by, notes)
+  VALUES (p_order_id, p_admin_id, p_notes)
+  RETURNING id INTO v_return_id;
+
+  FOR v_item IN SELECT * FROM jsonb_array_elements(p_items) LOOP
+    v_order_item_id := (v_item->>'orderItemId')::UUID;
+    v_quantity       := (v_item->>'quantity')::NUMERIC;
+
+    SELECT ceramic_id INTO v_ceramic_id
+    FROM order_items
+    WHERE id = v_order_item_id AND order_id = p_order_id;
+
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Order item % does not belong to order %', v_order_item_id, p_order_id;
+    END IF;
+
+    INSERT INTO stock_entries (ceramic_id, quantity, entry_type, direction)
+    VALUES (v_ceramic_id, v_quantity, 'Return', 'add')
+    RETURNING id INTO v_stock_entry_id;
+
+    INSERT INTO return_items (return_id, order_item_id, quantity, stock_entry_id)
+    VALUES (v_return_id, v_order_item_id, v_quantity, v_stock_entry_id);
+  END LOOP;
+
+  RETURN v_return_id;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 -- Return Requests — seller-submitted (mobile), admin-approved workflow,
 -- mirroring orders/order_items. A request sits 'pending' until an admin
 -- approves (which calls record_return to create the real returns row,
@@ -587,31 +536,35 @@ CREATE TRIGGER trg_return_requests_touch_updated_at BEFORE
 UPDATE ON return_requests FOR EACH ROW EXECUTE PROCEDURE touch_order_updated_at();
 -- Block over-requesting: a line item can never have more requested (across
 -- all still-pending requests) plus already-returned than was ordered.
-CREATE OR REPLACE FUNCTION public.check_return_request_quantity() RETURNS TRIGGER AS $$
-DECLARE ordered NUMERIC;
-already_returned NUMERIC;
-already_pending NUMERIC;
+CREATE OR REPLACE FUNCTION public.check_return_request_quantity()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $$
+DECLARE
+  ordered          NUMERIC;
+  already_returned NUMERIC;
+  already_pending  NUMERIC;
 BEGIN
-SELECT quantity INTO ordered
-FROM order_items
-WHERE id = NEW.order_item_id;
-SELECT COALESCE(SUM(quantity), 0) INTO already_returned
-FROM return_items
-WHERE order_item_id = NEW.order_item_id;
-SELECT COALESCE(SUM(rri.quantity), 0) INTO already_pending
-FROM return_request_items rri
+  SELECT quantity INTO ordered FROM order_items WHERE id = NEW.order_item_id;
+
+  SELECT COALESCE(SUM(quantity), 0) INTO already_returned
+  FROM return_items WHERE order_item_id = NEW.order_item_id;
+
+  SELECT COALESCE(SUM(rri.quantity), 0) INTO already_pending
+  FROM return_request_items rri
   JOIN return_requests rr ON rr.id = rri.return_request_id
-WHERE rri.order_item_id = NEW.order_item_id
-  AND rr.status = 'pending'
-  AND rri.id <> NEW.id;
-IF NEW.quantity > (ordered - already_returned - already_pending) THEN RAISE EXCEPTION 'Return request quantity (%) exceeds remaining returnable quantity (%)',
-NEW.quantity,
-(ordered - already_returned - already_pending);
-END IF;
-RETURN NEW;
+  WHERE rri.order_item_id = NEW.order_item_id
+    AND rr.status = 'pending'
+    AND rri.id <> NEW.id;
+
+  IF NEW.quantity > (ordered - already_returned - already_pending) THEN
+    RAISE EXCEPTION 'Return request quantity (%) exceeds remaining returnable quantity (%)',
+      NEW.quantity, (ordered - already_returned - already_pending);
+  END IF;
+  RETURN NEW;
 END;
-$$ LANGUAGE plpgsql
-SET search_path = public;
+$$;
 CREATE TRIGGER trg_check_return_request_quantity BEFORE
 INSERT ON return_request_items FOR EACH ROW EXECUTE PROCEDURE check_return_request_quantity();
 -- Approve a return request: applies optional per-item quantity overrides,
@@ -619,74 +572,84 @@ INSERT ON return_request_items FOR EACH ROW EXECUTE PROCEDURE check_return_reque
 -- return_items, capped by the existing trg_check_return_quantity trigger —
 -- authoritative at this final step in case sibling requests changed the
 -- remaining-returnable amount since this request was submitted).
-CREATE OR REPLACE FUNCTION public.approve_return_request(
-    p_request_id UUID,
-    p_admin_id UUID,
-    p_overrides JSONB DEFAULT NULL -- [{ "returnRequestItemId": "...", "quantity": 1 }, ...]
-  ) RETURNS UUID AS $$
-DECLARE v_order_id UUID;
-v_status TEXT;
-v_notes TEXT;
-item RECORD;
-v_override JSONB;
-v_quantity NUMERIC;
-v_items JSONB := '[]'::JSONB;
-v_return_id UUID;
+CREATE OR REPLACE FUNCTION public.approve_return_request(p_request_id uuid, p_admin_id uuid, p_overrides jsonb DEFAULT NULL::jsonb)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $$
+DECLARE
+  v_order_id   UUID;
+  v_status     TEXT;
+  v_notes      TEXT;
+  item         RECORD;
+  v_override   JSONB;
+  v_quantity   NUMERIC;
+  v_items      JSONB := '[]'::JSONB;
+  v_return_id  UUID;
 BEGIN
-SELECT order_id,
-  status,
-  notes INTO v_order_id,
-  v_status,
-  v_notes
-FROM return_requests
-WHERE id = p_request_id FOR
-UPDATE;
-IF NOT FOUND THEN RAISE EXCEPTION 'Return request % not found',
-p_request_id;
-END IF;
-IF v_status <> 'pending' THEN RAISE EXCEPTION 'Return request % is not pending',
-p_request_id;
-END IF;
-FOR item IN
-SELECT *
-FROM return_request_items
-WHERE return_request_id = p_request_id LOOP v_quantity := item.quantity;
-v_override := NULL;
-IF p_overrides IS NOT NULL THEN
-SELECT o INTO v_override
-FROM jsonb_array_elements(p_overrides) o
-WHERE (o->>'returnRequestItemId')::UUID = item.id;
-IF v_override IS NOT NULL
-AND v_override ? 'quantity' THEN v_quantity := (v_override->>'quantity')::NUMERIC;
-END IF;
-END IF;
-IF v_quantity <= 0 THEN RAISE EXCEPTION 'Quantity must be greater than 0 (return request item %)',
-item.id;
-END IF;
-v_items := v_items || jsonb_build_object(
-  'orderItemId',
-  item.order_item_id,
-  'quantity',
-  v_quantity
-);
-END LOOP;
-v_return_id := record_return(v_order_id, p_admin_id, v_items, v_notes);
-UPDATE return_requests
-SET status = 'approved',
-  reviewed_by = p_admin_id,
-  reviewed_at = now()
-WHERE id = p_request_id;
-RETURN v_return_id;
+  SELECT order_id, status, notes INTO v_order_id, v_status, v_notes
+  FROM return_requests WHERE id = p_request_id FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Return request % not found', p_request_id;
+  END IF;
+  IF v_status <> 'pending' THEN
+    RAISE EXCEPTION 'Return request % is not pending', p_request_id;
+  END IF;
+
+  FOR item IN SELECT * FROM return_request_items WHERE return_request_id = p_request_id LOOP
+    v_quantity := item.quantity;
+    v_override := NULL;
+
+    IF p_overrides IS NOT NULL THEN
+      SELECT o INTO v_override
+      FROM jsonb_array_elements(p_overrides) o
+      WHERE (o->>'returnRequestItemId')::UUID = item.id;
+
+      IF v_override IS NOT NULL AND v_override ? 'quantity' THEN
+        v_quantity := (v_override->>'quantity')::NUMERIC;
+      END IF;
+    END IF;
+
+    IF v_quantity <= 0 THEN
+      RAISE EXCEPTION 'Quantity must be greater than 0 (return request item %)', item.id;
+    END IF;
+
+    v_items := v_items || jsonb_build_object('orderItemId', item.order_item_id, 'quantity', v_quantity);
+  END LOOP;
+
+  v_return_id := record_return(v_order_id, p_admin_id, v_items, v_notes);
+
+  UPDATE return_requests
+  SET status = 'approved', reviewed_by = p_admin_id, reviewed_at = now()
+  WHERE id = p_request_id;
+
+  RETURN v_return_id;
 END;
-$$ LANGUAGE plpgsql
-SET search_path = public;
+$$;
 -- Helper to read current user's role without RLS recursion
-CREATE OR REPLACE FUNCTION public.get_my_role() RETURNS TEXT AS $$
-SELECT role
-FROM public.user_profiles
-WHERE id = auth.uid();
-$$ LANGUAGE sql SECURITY DEFINER STABLE
-SET search_path = public;
+CREATE OR REPLACE FUNCTION public.get_my_role()
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $$
+  SELECT role FROM public.user_profiles WHERE id = auth.uid();
+$$;
+-- Audit log: who changed what, with before/after values. No write policies:
+-- all writes go through the service-role client in route handlers.
+CREATE TABLE audit_logs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  actor_id UUID REFERENCES user_profiles(id),
+  actor_name TEXT,
+  action TEXT NOT NULL,
+  target_table TEXT NOT NULL,
+  target_id TEXT,
+  before JSONB,
+  after JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_audit_logs_created_at ON audit_logs (created_at DESC);
 -- ============================================================
 -- RLS
 -- ============================================================
@@ -703,6 +666,8 @@ ALTER TABLE returns ENABLE ROW LEVEL SECURITY;
 ALTER TABLE return_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE return_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE return_request_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Admins can read audit logs" ON audit_logs FOR SELECT USING (get_my_role() = 'admin');
 -- Finishes
 CREATE POLICY "Authenticated Read Finishes" ON finishes FOR
 SELECT TO authenticated USING (true);
@@ -965,69 +930,55 @@ USING (
   )
 );
 
+-- ===== Objects found in the live database but in no earlier file =====
 
--- ===== 0015-msync.sql =====
+-- Left over from before price overrides existed; dropped by the first migration.
+CREATE OR REPLACE FUNCTION public.approve_order(p_order_id uuid, p_admin_id uuid)
+ RETURNS TABLE(sale_id uuid)
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  item       RECORD;
+  new_sale_id UUID;
+  v_seller   UUID;
+BEGIN
+  SELECT seller_id INTO v_seller
+  FROM orders
+  WHERE id = p_order_id AND status = 'pending'
+  FOR UPDATE;
 
-CREATE TABLE msync_devices (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  tenant TEXT NOT NULL,
-  label TEXT NOT NULL,
-  -- One-time pairing code (hashed) shown in the dashboard for a few minutes.
-  pair_code_hash TEXT UNIQUE,
-  pair_expires_at TIMESTAMPTZ,
-  -- Long-lived device key (hashed); the phone keeps the plain key.
-  token_hash TEXT UNIQUE,
-  paired_at TIMESTAMPTZ,
-  last_seen_at TIMESTAMPTZ,
-  app_version TEXT,
-  queued INTEGER,
-  revoked_at TIMESTAMPTZ,
-  created_by TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Order % is not pending', p_order_id;
+  END IF;
+
+  FOR item IN SELECT * FROM order_items WHERE order_id = p_order_id LOOP
+    INSERT INTO sales (ceramic_id, quantity, price_at_sale, sold_by, sold_at)
+    VALUES (item.ceramic_id, item.quantity, item.price_at_sale, v_seller, now())
+    RETURNING id INTO new_sale_id;
+
+    UPDATE order_items SET sale_id = new_sale_id WHERE id = item.id;
+
+    sale_id := new_sale_id;
+    RETURN NEXT;
+  END LOOP;
+
+  UPDATE orders
+  SET status = 'approved', reviewed_by = p_admin_id, reviewed_at = now()
+  WHERE id = p_order_id;
+END;
+$function$;
+
+REVOKE EXECUTE ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
+
+-- Product photos: anyone can view, only admins can change.
+INSERT INTO storage.buckets (id, name, public) VALUES ('ceramic-images', 'ceramic-images', true);
+CREATE POLICY "Public Access" ON storage.objects FOR SELECT USING (bucket_id = 'ceramic-images');
+CREATE POLICY "Admins can upload images" ON storage.objects FOR INSERT WITH CHECK (
+  bucket_id = 'ceramic-images'
+  AND (SELECT role FROM user_profiles WHERE id = auth.uid()) = 'admin'
 );
-
-CREATE TABLE msync_messages (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  tenant TEXT NOT NULL,
-  device_id UUID REFERENCES msync_devices(id) ON DELETE SET NULL,
-  sender TEXT NOT NULL,
-  body TEXT NOT NULL,
-  received_at TIMESTAMPTZ NOT NULL,          -- when the phone got the SMS
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  -- sha256(sender + body): the same SMS from both phones, or a retried
-  -- upload, is stored once.
-  fingerprint TEXT NOT NULL,
-  -- Filled by the server-side parser; 'unparsed' until a template matches.
-  kind TEXT NOT NULL DEFAULT 'unparsed' CHECK (kind IN ('credit', 'other', 'unparsed')),
-  bank TEXT,
-  amount NUMERIC,
-  currency TEXT,
-  payer TEXT,
-  reference TEXT,
-  UNIQUE (tenant, fingerprint)
+CREATE POLICY "Admins can update or delete images" ON storage.objects FOR ALL USING (
+  bucket_id = 'ceramic-images'
+  AND (SELECT role FROM user_profiles WHERE id = auth.uid()) = 'admin'
 );
-
-CREATE INDEX msync_messages_tenant_received_idx ON msync_messages (tenant, received_at DESC);
-CREATE UNIQUE INDEX msync_messages_tenant_bank_ref_idx
-  ON msync_messages (tenant, bank, reference) WHERE reference IS NOT NULL;
-
-ALTER TABLE msync_devices ENABLE ROW LEVEL SECURITY;
-ALTER TABLE msync_messages ENABLE ROW LEVEL SECURITY;
-
--- Read-only for Kiln admins with two-step sign-in; all writes go through the
--- service role in lib/msync.
-CREATE POLICY "Admins read msync devices" ON msync_devices FOR SELECT TO authenticated
-USING ((SELECT get_my_role()) = 'admin' AND (auth.jwt() ->> 'aal') = 'aal2');
-CREATE POLICY "Admins read msync messages" ON msync_messages FOR SELECT TO authenticated
-USING ((SELECT get_my_role()) = 'admin' AND (auth.jwt() ->> 'aal') = 'aal2');
-
--- Live list on the Payments page.
-ALTER PUBLICATION supabase_realtime ADD TABLE msync_messages;
-
-
-
--- ===== 0016-drop-msync.sql =====
-
--- mSync moved to its own service (msync-web); the old tables are no longer used.
-DROP TABLE IF EXISTS msync_messages;
-DROP TABLE IF EXISTS msync_devices;

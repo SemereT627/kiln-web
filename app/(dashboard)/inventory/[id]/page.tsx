@@ -155,7 +155,7 @@ export default function ProductDetailPage({
         <EmptyState
           icon={Box}
           title="Product not found"
-          description="It may have been deleted, or the link is wrong."
+          description="The link may be wrong."
         />
       </div>
     );
@@ -187,6 +187,7 @@ export default function ProductDetailPage({
                   {ceramic.productId}
                 </h1>
                 <StockBadge stock={ceramic.currentStock} />
+                {ceramic.archivedAt && <Badge variant="outline">Archived</Badge>}
               </div>
               <p className="text-sm text-muted-foreground">
                 {[ceramic.brand, ceramic.size, ceramic.finish]
