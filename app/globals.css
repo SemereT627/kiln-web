@@ -220,60 +220,6 @@
 .animate-fade-in-up {
   animation: fade-in-up 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
-/* ── Marketing + auth surfaces ─────────────────────────────────────────
-   Porcelain/grout palette for the signed-out pages. Grout follows the
-   theme; tile colours (components/marketing/tile-board.tsx) don't. */
-.marketing {
-  --m-bg: #f3f2ef;
-  --m-ink: #1e1b18;
-  --m-muted: #67615a;
-  --m-grout: #d7d3cc;
-  --m-line: #dedad3;
-  --m-glaze: #2e5a57;
-  background: var(--m-bg);
-  color: var(--m-ink);
-}
-.dark .marketing {
-  --m-bg: #171513;
-  --m-ink: #eeeae4;
-  --m-muted: #a39b91;
-  --m-grout: #2b2724;
-  --m-line: #2e2a27;
-  --m-glaze: #86b3ac;
-}
-
-/* Fraunces with its SOFT axis up — rounded terminals, like fired clay
-   rather than sharp-cut type. */
-.font-display {
-  font-family: var(--font-fraunces), Georgia, serif;
-  font-variation-settings: "SOFT" 100, "WONK" 0;
-  font-optical-sizing: auto;
-}
-
-/* The one load moment: tiles set onto the board in laying order. */
-@keyframes tile-set {
-  from {
-    opacity: 0;
-    transform: translateY(-6px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-.tile-set {
-  animation: tile-set 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-.tag-hang {
-  animation: tile-set 0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.75s both;
-}
-@media (prefers-reduced-motion: reduce) {
-  .tile-set,
-  .tag-hang {
-    animation: none;
-  }
-}
-
 /* Theme toggle: circular reveal from the button (components/theme-toggle.tsx
    sets --vt-x/--vt-y/--vt-r before startViewTransition). Declared in CSS so it
    starts in the same frame the snapshot is taken. */

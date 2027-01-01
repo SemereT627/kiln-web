@@ -1,6 +1,6 @@
 # Kiln roadmap
 
-**Status:** approved 2027-01-01, together with the look (fonts may still change). Phase 1 is live (database, web and phone) since 2027-01-01. The new look is built on the `feat/new-look` branches of both repositories and is not live yet.
+**Status:** approved 2027-01-01, together with the look (fonts may still change). Phase 1 is live (database, web and phone) since 2027-01-01. The new look is live since the same day on web and phone. Still open there: 13 web pages are English only.
 
 Covers `kiln-web` and `kiln-mobile`. Based on a code review, read-only checks of the live database, and the product discussion of 31 December 2026.
 
